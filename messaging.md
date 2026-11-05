@@ -295,7 +295,7 @@ Clients that can output audio SHOULD have the role `player`.
 - `unpaired_access`: object - whether this client currently admits [unpaired access](pairing.md#unpaired-access)
   - `enabled`: boolean
 
-When a role version defines a support object, its key in `client/hello` or `server/hello` is the role-version identifier followed by `_support` (e.g., `player@v1_support`, `player@v2_support`). Application-specific roles or role versions follow the same pattern (e.g., `_myapp_display@v1_support`, `player@_experimental_support`).
+When a role version defines a support object, its key in `client/hello` or `server/hello` is the [role-version identifier](README.md#role-versioning) followed by `_support` (e.g., `player@v1_support`, `player@v2_support`). [Application-specific roles](README.md#application-specific-roles) or role versions follow the same pattern in `client/hello` (e.g., `_myapp_display@v1_support`, `player@_experimental_support`).
 
 If a role version requires a support object, the server MUST NOT activate that version when the object is missing from `client/hello`.
 
