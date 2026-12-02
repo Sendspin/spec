@@ -601,7 +601,7 @@ Sent by the client once it has received [`server/hello`](#server--client-serverh
 
 Clients that can output audio SHOULD have the role `player`.
 
-- `name`: string - friendly name of the client, [plain text](#definitions). MUST be at most 64 bytes in UTF-8
+- `name`: string - friendly name of the client, [plain text](#definitions). MUST be at most 64 bytes in UTF-8. A client can let servers change it with [`set_name`](#server--client-servercommand)
 - `device_info?`: object - optional information about the device. Each string is [plain text](#definitions) and MUST be at most 64 bytes in UTF-8
   - `product_name?`: string - device model/product name
   - `manufacturer?`: string - device manufacturer name
@@ -704,11 +704,14 @@ Sent once the client is ready to report its operational status (`available`), an
 
 A client whose `active_roles` are non-empty sends the initial `client/state` even when none of its roles defines a state object.
 
-Every message MUST carry `available` and the full state of each role object it includes. Omitting a role object leaves that role's state unchanged.
+Every message MUST carry `available` and the full state of the `client` object and each role object it includes. Omitting an object leaves its state unchanged.
 
 - `available`: boolean - whether the client is available to participate in Sendspin playback
   - `true` - client is operational and ready to participate in playback
   - `false` - the client is in use by an external system and will not yield to Sendspin on request. See [External Source Handling](#external-source-handling)
+- `client?`: object - client-level state. A client that supports a client-level command MUST include it in its initial `client/state`; other clients omit it
+  - `supported_commands`: string[] - client-level commands the server MAY send in [`server/command`](#server--client-servercommand) on this connection, subset of: 'set_name', empty when the client accepts none. Servers MUST ignore entries they do not recognize
+  - `name`: string - current friendly name of the client, [plain text](#definitions). MUST be at most 64 bytes in UTF-8
 - `player?`: object - only if the `player` role is active ([see player state object details](#client--server-clientstate-player-object))
 - `source?`: object - only if the `source` role is active ([see source state object details](#client--server-clientstate-source-object))
 - `artwork?`: object - only if the `artwork` role is active ([see artwork state object details](#client--server-clientstate-artwork-object))
@@ -786,12 +789,17 @@ The first `server/state` sent for a role on a connection, and the first after th
 
 ### Server → Client: `server/command`
 
-Server sends commands to the client. Contains role-specific command objects.
+Server sends commands to the client. Contains a client-level command object and role-specific command objects.
 
+- `client?`: object - a client-level command
+  - `command`: 'set_name' - MUST be listed in `supported_commands` from the latest `client` object the server received in [`client/state`](#client--server-clientstate); commands absent from the client's current `supported_commands` are ignored by the client
+  - `name?`: string - new friendly name of the client, [plain text](#definitions) of at most 64 bytes in UTF-8, required if `command` is `set_name`, absent otherwise
 - `player?`: object - only if the `player` role is active ([see player command object details](#server--client-servercommand-player-object))
 - `source?`: object - only if the `source` role is active ([see source command object details](#server--client-servercommand-source-object))
 
 [Application-specific roles](#application-specific-roles) MAY also include objects in this message (keys starting with `_`).
+
+**Name:** `set_name` renames the client. The client MUST persist the new name across reboots and server reconnections and report it in `name` on every connection where it sends `client/state`. The latest reported `name` replaces the `name` from [`client/hello`](#client--server-clienthello), and the client uses it from then on in `client/hello`. A client that holds a [pairing record](#pairing-records) MUST NOT list 'set_name' on an [unpaired session](#definitions). A client that holds none MAY list it there, until it is paired. The server learns the client-level commands from `client/state`, so it can rename a client only on a connection where it has activated at least one role.
 
 ### Server → Client: `stream/start`
 
@@ -1788,8 +1796,8 @@ The `artwork` object in [`client/state`](#client--server-clientstate) has this s
   - `channels`: object[] - configuration the client wants for each artwork channel, array index is the channel number
     - `source`: 'album' | 'artist' | 'none' - artwork source type
     - `format?`: 'jpeg' | 'png' - image format identifier. Required unless `source` is `'none'`
-    - `width?`: integer - width in pixels of the delivered image. Required unless `source` is `'none'`
-    - `height?`: integer - height in pixels of the delivered image. Required unless `source` is `'none'`
+    - `width?`: integer - requested width in pixels of the delivered image. Required unless `source` is `'none'`
+    - `height?`: integer - requested height in pixels of the delivered image. Required unless `source` is `'none'`
 
 The `channels` array is positional from channel 0 (length 1-4). A channel index the array does not cover is `source: 'none'`, so a client MAY truncate the array after its last active channel, keeping at least one entry.
 
@@ -1797,9 +1805,11 @@ The `channels` array is positional from channel 0 (length 1-4). A channel index 
 
 Servers MUST support 'jpeg' and 'png'.
 
-The server MUST deliver each image at exactly the `width` by `height` declared for the channel. It MUST scale the source image to fit within those dimensions preserving its aspect ratio, MUST pad the remaining area with black, and MUST NOT crop the image.
+Servers MUST support channels up to 512 pixels in both `width` and `height`. For a channel larger than it supports, the server uses the largest size it supports with the declared aspect ratio, rounded to whole pixels and at least 1 pixel per side.
 
-When a channel's configuration changes while an `artwork` stream is active, the server responds with a [`stream/start`](#server--client-streamstart) carrying the new configuration, followed by immediate artwork updates through binary messages for the channels whose configuration changed and whose new `source` is not `'none'`.
+The server MUST deliver each image at exactly the `width` by `height` its [`stream/start`](#server--client-streamstart) announces for the channel. It MUST scale the source image to fit within those dimensions preserving its aspect ratio, MUST pad the remaining area with black, and MUST NOT crop the image.
+
+When a channel's stream configuration changes while an `artwork` stream is active, the server responds with a [`stream/start`](#server--client-streamstart) carrying the new configuration, followed by immediate artwork updates through binary messages for the channels whose configuration changed and whose new `source` is not `'none'`.
 
 **None source:** If a channel has `source` set to `none`, the server will not send any artwork data for that channel. This allows clients to disable and enable specific channels on the fly without needing to re-establish the WebSocket connection (useful for dynamic display layouts).
 
@@ -1816,7 +1826,7 @@ The `artwork` object in [`stream/start`](#server--client-streamstart) has this s
 
 The `channels` array is positional from channel 0 and never longer than 4. A channel the array does not cover, or whose `source` is `'none'`, is not streamed; the server SHOULD truncate the array after the last streamed channel.
 
-Each channel's configuration MUST match the channel's current [`client/state`](#client--server-clientstate-artwork-object) artwork declaration, a channel the state array does not cover counting as `source: 'none'`.
+Each channel's configuration MUST match the channel's current [`client/state`](#client--server-clientstate-artwork-object) artwork declaration, a channel the state array does not cover counting as `source: 'none'`. For a channel larger than the server supports, `width` and `height` are instead the smaller size the server uses.
 
 **Late join:** After an artwork `stream/start` (initial or after a reconnection), the server SHOULD promptly send the current image for each channel whose `source` is not `'none'`, so a client joining mid-track does not stay blank until the next track change. If an image is also scheduled ahead for the channel, the server sends the current image first, then re-sends the scheduled one (in the other order, the current image would discard the schedule).
 
