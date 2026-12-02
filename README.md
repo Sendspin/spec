@@ -1570,7 +1570,7 @@ The `source` object in [`client/state`](#client--server-clientstate) has this st
 The `source` object in [`server/command`](#server--client-servercommand) has this structure:
 
 - `source`: object
-  - `command`: 'start' | 'stop' | 'set_name' - `set_name` MUST be listed in `supported_commands` from the latest [`client/state`](#client--server-clientstate) the server received; a `set_name` absent from the client's current `supported_commands` is ignored by the client
+  - `command`: 'start' | 'stop' | 'set_name' - `set_name` MUST be listed in `supported_commands` from the latest source state the server received in [`client/state`](#client--server-clientstate-source-object); a `set_name` absent from the client's current `supported_commands` is ignored by the client
   - `name?`: string - new name of the input, [plain text](#definitions) of at most 64 bytes in UTF-8, required if `command` is `set_name`, absent otherwise. An empty string removes the name
 
 #### Source command semantics
@@ -1587,7 +1587,7 @@ The server MUST NOT send `start` unless the source role is active, `'playback'` 
 
 A client MUST ignore `start` received while it is unavailable or while `'playback'` is not in the connection's `activities`. Becoming available again does not resume streaming without a new `start`.
 
-**Input name:** `set_name` names the input, apart from the [`name`](#client--server-clienthello) of the client: a speaker called "Living Room" can have an input called "Record player". The client MUST persist the name across reboots and server reconnections and report it in `name` on each of its connections. The server MUST NOT send `set_name` on an [unpaired session](#definitions), and the client ignores it there. `set_name` does not start or stop the input stream. A source whose input is fixed, such as an optical input, MAY report a `name` without listing `set_name`.
+**Input name:** `set_name` names the input, apart from the [`name`](#client--server-clienthello) of the client: a speaker called "Living Room" can have an input called "Record player". The client MUST persist the name across reboots and server reconnections and report it in `name` on each of its connections. A client that holds a [pairing record](#pairing-records) MUST NOT list 'set_name' on an [unpaired session](#definitions), as for the client's [`set_name`](#server--client-servercommand). `set_name` does not start or stop the input stream. A source whose input is fixed, such as an optical input, MAY report a `name` without listing `set_name`.
 
 #### Default streaming behavior
 
