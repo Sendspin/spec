@@ -391,7 +391,7 @@ Message format example:
 }
 ```
 
-WebSocket binary messages are used to send JSON payloads, audio chunks, media art, and visualization data. Each complete binary message carries exactly one Noise transport message; after AEAD decryption, the first byte is a uint8 representing the message type. Throughout this specification, bit 0 refers to the least significant bit.
+WebSocket binary messages are used to send JSON payloads, audio chunks, media art, and visualization data. Each complete binary message carries exactly one Noise transport message; after AEAD decryption, the first byte is a uint8 representing the message ID. Throughout this specification, bit 0 refers to the least significant bit.
 
 Receivers that discard a binary role payload MUST still process Noise messages, follow the fragmentation rules below, and perform the role's required message checks.
 
@@ -417,7 +417,7 @@ Future roles will be allocated aligned blocks of 4 or 8 IDs from the reserved 24
 
 ### Fragmentation
 
-A single Noise transport message is limited to 65535 bytes by the Noise specification. Both defined cipher suites use a 16-byte AEAD authentication tag, and the message type byte occupies the first byte of the AEAD plaintext, so the application payload per Noise transport message is at most 65535 − 16 − 1 = 65518 bytes. Larger messages MUST be split across multiple WebSocket binary messages using the fragment message type.
+A single Noise transport message is limited to 65535 bytes by the Noise specification. Both defined cipher suites use a 16-byte AEAD authentication tag, and the message ID byte occupies the first byte of the AEAD plaintext, so the application payload per Noise transport message is at most 65535 − 16 − 1 = 65518 bytes. Larger messages MUST be split across multiple WebSocket binary messages using message ID `1`.
 
 **Wire format** (inside the AEAD-protected plaintext of each fragment message):
 
@@ -426,7 +426,7 @@ A single Noise transport message is limited to 65535 bytes by the Noise specific
 
 `flags` is a uint8. Bit 1 is set on the first fragment of a message and bit 0 on the last. Bits 2-7 are reserved and MUST be zero.
 
-The concatenated `data` from all fragments yields the original message's payload (the bytes that would have followed the message type byte in a non-fragmented message of type `orig_type`).
+The concatenated `data` from all fragments yields the original message's payload (the bytes that would have followed the message ID byte in a non-fragmented message with ID `orig_type`).
 
 **Constraints:**
 
@@ -434,7 +434,7 @@ The concatenated `data` from all fragments yields the original message's payload
 - Senders SHOULD NOT fragment messages that fit in a single Noise transport message.
 - A sender MUST NOT use `1` as `orig_type`.
 
-**Receiver behavior:** maintain a single reassembly buffer along with the in-flight `orig_type`. On a first fragment, read `orig_type` from byte 2 and start a new buffer with its `data`; on any other fragment, append its `data` to the buffer. When bit 0 is set, dispatch the buffer as a single message of type `orig_type` and clear it. A receiver MAY close the connection when the concatenated `data` received so far exceeds a limit it chooses. The limit SHOULD be large enough that no valid message it can receive exceeds it.
+**Receiver behavior:** maintain a single reassembly buffer along with the in-flight `orig_type`. On a first fragment, read `orig_type` from byte 2 and start a new buffer with its `data`; on any other fragment, append its `data` to the buffer. When bit 0 is set, dispatch the buffer as a single message with ID `orig_type` and clear it. A receiver MAY close the connection when the concatenated `data` received so far exceeds a limit it chooses. The limit SHOULD be large enough that no valid message it can receive exceeds it.
 
 The [ignore rules](#communication) also apply to fragmented messages. If the receiver does not implement `orig_type`, it MAY discard each fragment's `data` instead of allocating a reassembly buffer. It MUST still authenticate every Noise transport message, track the fragment sequence, and enforce the malformed-sequence rules below. The last fragment clears the sequence state. The discarded message is not dispatched.
 
@@ -577,7 +577,7 @@ A malformed inner handshake payload (not valid UTF-8 JSON of the shape above, in
 
 After both handshake messages have been exchanged, both sides switch to Noise transport mode (all subsequent messages travel as the binary messages described above).
 
-The same `noise/handshake` message is used for the in-band [re-handshake](#re-handshake): the two messages then travel as ordinary encrypted JSON messages (binary messages, message type `0`), not bare Noise bytes. Noise message 2 is still encrypted under the pre-re-handshake transport keys; the first binary message each side sends after the handshake completes uses the new keys.
+The same `noise/handshake` message is used for the in-band [re-handshake](#re-handshake): the two messages then travel as ordinary encrypted JSON messages (binary messages, message ID `0`), not bare Noise bytes. Noise message 2 is still encrypted under the pre-re-handshake transport keys; the first binary message each side sends after the handshake completes uses the new keys.
 
 ### Server → Client: `server/error`
 
@@ -590,7 +590,7 @@ Sent by the server in place of [`server/init`](#server--client-serverinit) when 
 
 ### Server → Client: `server/hello`
 
-First message sent by the server after the initial Noise handshake completes. Sent once per connection as an encrypted message (binary message, message type `0`).
+First message sent by the server after the initial Noise handshake completes. Sent once per connection as an encrypted message (binary message, message ID `0`).
 
 - `name`: string - friendly name of the server, [plain text](#definitions). MUST be at most 64 bytes in UTF-8
 - `languages?`: string[] - list of 1-8 [BCP 47](https://www.rfc-editor.org/info/bcp47) language tags of at most 35 bytes each, in descending operator preference (e.g. `["ca", "es", "en"]`) - a hint about the languages the operator understands, informing any operator-facing output
@@ -598,7 +598,7 @@ First message sent by the server after the initial Noise handshake completes. Se
 
 ### Client → Server: `client/hello`
 
-Sent by the client once it has received [`server/hello`](#server--client-serverhello). Sent once per connection as an encrypted message (binary message, message type `0`). Contains information about the client's capabilities and roles.
+Sent by the client once it has received [`server/hello`](#server--client-serverhello). Sent once per connection as an encrypted message (binary message, message ID `0`). Contains information about the client's capabilities and roles.
 
 Clients that can output audio SHOULD have the role `player`.
 
@@ -630,7 +630,7 @@ A `client/hello` MUST NOT nest deeper than 10 levels, where the root object is l
 
 ### Server → Client: `server/activate`
 
-Declares the server's current purpose on this connection. Sent as an encrypted message (binary message, message type `0`). MAY be re-sent to change the activity set, active roles, or pairing parameters, subject to the activation and pairing rules.
+Declares the server's current purpose on this connection. Sent as an encrypted message (binary message, message ID `0`). MAY be re-sent to change the activity set, active roles, or pairing parameters, subject to the activation and pairing rules.
 
 - `activities`: ('playback' | 'pairing')[] - the set of currently-active purposes on this connection. MAY be empty. Members are unordered and unique.
 - `active_roles?`: string[] - versioned roles that are active for this client (e.g., `player@v1`, `controller@v1`). Required on the first `server/activate`; persists across subsequent `server/activate` messages that omit it. MUST be empty on connections not capable of playback (see below). A client treats a first `server/activate` that omits it as carrying an empty `active_roles`.
@@ -1453,7 +1453,7 @@ Servers MUST NOT send audio messages outside an active player stream.
 
 During an active stream, unavailable clients SHOULD discard otherwise valid audio data and MUST NOT close solely for its arrival.
 
-- Byte 0: message type `4` (uint8)
+- Byte 0: message ID `4` (uint8)
 - Bytes 1-8: timestamp (big-endian int64) - server clock time in microseconds when the first sample should be output
 - Bytes 9-12: send_ahead (big-endian uint32) - microseconds from the server's transmission of this message to `timestamp`
 - Rest of bytes: encoded audio frame
@@ -1688,7 +1688,7 @@ Receiving a source audio message without an open input stream, or while the late
 
 Clients MUST send `client-stream/start` before the first audio chunk. Sending `command: "stop"`, removing the source role, or dropping `'playback'` does not itself close an input stream at the server. After any of these, the server MUST tolerate otherwise valid in-flight responses to a previously sent `start`, including `client-stream/start` and audio chunks, until it receives `client-stream/end`. It MAY discard audio payloads but MUST process `client-stream/start` and `client-stream/end` in received order.
 
-- Byte 0: message type `12` (uint8)
+- Byte 0: message ID `12` (uint8)
 - Bytes 1-8: timestamp (big-endian int64) - server clock time in microseconds when the first sample was captured
 - Rest of bytes: encoded audio frame
 
@@ -1853,7 +1853,7 @@ The `artwork` object in [`client/state`](#client--server-clientstate) has this s
 
 The `channels` array is positional from channel 0 (length 1-4). A channel index the array does not cover is `source: 'none'`, so a client MAY truncate the array after its last active channel, keeping at least one entry.
 
-**Note:** Clients can use 1-4 independent artwork channels depending on their display capabilities. Channel 0 uses binary message type 8, channel 1 uses type 9, etc.
+**Note:** Clients can use 1-4 independent artwork channels depending on their display capabilities. Channel 0 uses binary message ID 8, channel 1 uses ID 9, etc.
 
 Servers MUST support 'jpeg' and 'png'.
 
@@ -1995,9 +1995,9 @@ Servers MUST NOT send visualization messages outside an active visualizer stream
 
 During an active stream, unavailable clients SHOULD discard otherwise valid visualization data and MUST NOT close solely for its arrival.
 
-Each visualization `type` has its own binary message type. Every message carries exactly one frame of `[timestamp:8][data]`:
+Each visualization `type` has its own binary message ID. Every message carries exactly one frame of `[timestamp:8][data]`:
 
-- Byte 0: message type (uint8, one of the types listed below)
+- Byte 0: message ID (uint8, one of the IDs listed below)
 - Bytes 1-8: timestamp (big-endian int64) - server clock time in microseconds when this data should be displayed. Clients MUST translate this server timestamp to their local clock using the [time filter](#clock-synchronization)
 - Remaining bytes: data, layout per type below; all `uint16` fields are big-endian
 
@@ -2007,34 +2007,34 @@ Data whose timestamp is already in the past on arrival is dropped; stale visuali
 
 `loudness`, `spectrum` bins, and the `f_peak` amplitude use the full `uint16` range 0-65535, where 0 = silence and 65535 = full scale. Values are A-weighted and dB-scaled: -60 dB → 0, 0 dB → 65535, mapped linearly across that range.
 
-Message types `21`, `22`, and `23` are reserved for future visualizer types within the role's 16-23 allocation and MUST NOT be used by implementations.
+Message IDs `21`, `22`, and `23` are reserved for future visualizer types within the role's 16-23 allocation and MUST NOT be used by implementations.
 
-#### `loudness` — message type `16`
+#### `loudness` — message ID `16`
 
 - 2 bytes: `uint16` value
 
 Overall A-weighted loudness in dB (see scaling above).
 
-#### `beat` — message type `17`
+#### `beat` — message ID `17`
 
 - 1 byte: `uint8` flags. Bit 0 = downbeat (bar start). Bits 1-7 reserved, MUST be set to zero by the server, ignored by the client
 
 Musical beat event. Bit 0 is only meaningful when [`stream/start`](#server--client-streamstart-visualizer-object) sets `tracks_downbeats: true`; otherwise it is always 0.
 
-#### `f_peak` — message type `18`
+#### `f_peak` — message ID `18`
 
 - 2 bytes: `uint16` freq - dominant frequency in Hz (0 = no peak detected, amp MUST also be 0)
 - 2 bytes: `uint16` amp - amplitude (see scaling above)
 
 Tracks the dominant FFT bin, which is not always the fundamental: strong harmonics can dominate, so do not treat `f_peak` as the musical note being played.
 
-#### `spectrum` — message type `19`
+#### `spectrum` — message ID `19`
 
 - 2*n bytes: `uint16[n]` bins from low to high frequency. `n` = `n_disp_bins` in [`stream/start`](#server--client-streamstart-visualizer-object)
 
 Magnitude per display bin (see scaling above). Servers MAY impose an implementation-defined upper bound on `n_disp_bins` to keep per-frame size sensible.
 
-#### `peak` — message type `20`
+#### `peak` — message ID `20`
 
 - 1 byte: `uint8` strength
 
