@@ -1974,7 +1974,7 @@ Servers SHOULD compute the bins over about 40 ms of audio. Each bin MUST sum the
 
 Energy onset event. Fires on any transient (drum hits, cymbal crashes, attacks), independent of musical timing. `strength` 0-255 lets clients scale flash intensity.
 
-Servers SHOULD detect onsets as follows:
+Servers SHOULD check for an onset at least every 20 ms, as follows:
 
 1. Measure the energy of about 40 ms of audio, without A-weighting.
 2. Take the rise: how far that energy is above its average over about the preceding 300 ms, in dB.
