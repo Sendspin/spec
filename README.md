@@ -1604,6 +1604,35 @@ The `source` object in [`client/state`](#client--server-clientstate) has this st
   - `signal`: 'present' | 'absent' - whether the source currently has input audio to offer
   - `supported_commands?`: string[] - commands the source accepts besides `start` and `stop`, subset of: 'set_name'. Absent when it accepts none. Servers MUST ignore entries they do not recognize
   - `name?`: string - name of the input, such as "Record player", [plain text](#definitions). MUST be at most 64 bytes in UTF-8. Absent while the input has no name
+  - `metadata?`: object - what the input audio is, for a source that knows. Absent when the source has nothing to report. Each `client/state` carries the full `source` object, so omitting `metadata` clears any the server holds
+    - `timestamp`: integer - server clock time in microseconds at which this metadata takes effect, on the same timeline as the source audio chunk timestamps and converted from the local clock the same way. It is the capture time of the audio this metadata describes, and the point `progress` is measured at. It MAY lie in the past, for example when the source learns the metadata only after the track started
+    - `title?`: string - track title. MUST be at most 255 bytes in UTF-8
+    - `artist?`: string - primary artist(s). MUST be at most 255 bytes in UTF-8
+    - `album_artist?`: string - album artist(s). MUST be at most 255 bytes in UTF-8
+    - `album?`: string - name of the album or release that this track belongs to. MUST be at most 255 bytes in UTF-8
+    - `artwork_url?`: string - URL to artwork image, which the server fetches itself. MUST be at most 2048 bytes in UTF-8
+    - `year?`: integer - release year (e.g., 2024)
+    - `track?`: integer - track number on the album, at least 1, absent if unknown or not applicable
+    - `progress?`: object - playback position of the input audio, if the source knows it
+      - `track_progress`: integer - playback position in milliseconds since start of track, measured at `timestamp`
+      - `track_duration`: integer - total track length in milliseconds, 0 for unlimited/unknown duration
+      - `playback_speed`: integer - playback speed multiplier * 1000 (e.g., 1000 = normal speed, 0 = paused)
+
+`title`, `artist`, `album_artist` and `album` are [plain text](#definitions).
+
+#### Source metadata
+
+A source learns `metadata` from the device that feeds it, such as the track information a Bluetooth sender or a cast receiver reports, from recognizing the audio, such as audio fingerprinting, or from user configuration. A source that cannot know what its input carries, such as a plain analog line-in, omits it.
+
+The source sends a new `client/state` whenever `metadata` changes, including a change of playback state (play, pause, resume, seek, playback speed change). It SHOULD NOT send a `client/state` only to advance `track_progress`: the server extrapolates the position from `timestamp` and `progress` as a metadata client does, and a source SHOULD send an update only when that extrapolation would drift by more than one second. A source SHOULD NOT send more than one `client/state` per second for `metadata` changes alone.
+
+The server MAY show `metadata` for the input wherever it shows what is playing, and MAY forward it to the players the input is distributed to. It describes the audio the source is capturing, whether or not the input stream is open. Because `timestamp` is on the timeline of the source audio chunks, a server can switch what it shows, or schedule the [`metadata`](#scheduled-metadata-updates) it forwards, for the moment it plays the audio captured at that time. A server that does not use it ignores it.
+
+**Trust:** `metadata` is text and an image location the client chooses, and a server that shows or forwards it republishes them to other users and clients. Explicit [approval](#unpaired-access) of an unpaired source covers its audio; a server MAY still ignore `metadata` from a source on an [unpaired session](#definitions).
+
+A server that uses `artwork_url` fetches the image itself and treats the URL as untrusted: it SHOULD NOT fetch addresses on its own host or local network other than the source's own address, and it SHOULD limit the size of the download and the time it takes. It delivers the image to [`artwork`](#artwork-messages) clients as it does any other artwork. When it forwards `metadata` to [`metadata`](#metadata-messages) clients, it SHOULD NOT pass the source's `artwork_url` on unchanged, so that other clients never fetch a URL a source chose; it MAY give a URL it serves the image from itself.
+
+`metadata` is informational: it does not change the meaning of `signal`, and a server MUST NOT treat a change of `metadata` as a hint to send `command: "start"` or `command: "stop"`.
 
 ### Server → Client: `server/command` source object
 
