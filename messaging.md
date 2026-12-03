@@ -68,7 +68,7 @@ WebSocket binary messages are used to send JSON payloads, audio chunks, media ar
 
 Receivers that discard a binary role payload MUST still process Noise messages, follow the fragmentation rules below, and perform the role's required message checks.
 
-### Binary Message Type Structure
+### Binary message type structure
 
 The first byte of every decrypted binary message is its **binary message type**. A binary message whose AEAD plaintext is empty is a protocol error: the receiver MUST close the connection. So is a message of type `0` whose body is not a valid UTF-8 JSON object with a `type` string and a `payload` object. Types are assigned from the table below; each role's binary message definitions name the exact types it uses.
 
@@ -113,7 +113,7 @@ The [ignore rules](#communication) also apply to fragmented messages. If the rec
 
 **Malformed sequences** are protocol errors; the receiver MUST close the connection. They are: a first fragment received while a fragmented message is in flight, a non-first fragment received with none in flight, a non-fragment binary message received while a fragmented message is in flight, a nonzero reserved flag bit, an `orig_type` of `1`, a fragment missing its `flags` byte, and a first fragment missing its `orig_type` byte.
 
-## Clock Synchronization
+## Clock synchronization
 
 Clients send `client/time` messages to maintain an accurate mapping between their clock and the server's clock. Clients MUST send them in bursts, sending each message after the reply to the previous one arrives. When a reply does not arrive within a timeout the client chooses, the burst ends there. A burst is **valid** when it has at least 8 messages and none of its replies timed out. Clients MUST feed the filter only from valid bursts, and from each only its measurement with the lowest [`max_error`](#time-filter) above 0. Consecutive bursts MUST start no more than 10 seconds apart. Servers MUST NOT close the connection solely because a client's bursts break these rules. A server MAY drop a `client/time` request while its reply to an earlier `client/time` is still waiting to be sent.
 
@@ -393,7 +393,7 @@ Every message MUST carry `available` and the full state of the `client` object a
 
 [Application-specific roles](README.md#application-specific-roles) MAY also include objects in this message (keys starting with `_`).
 
-### External Source Handling
+### External source handling
 
 A client can be taken over by a non-Sendspin activity (playing other media, another protocol, an HDMI input, and so on). How it reports this depends on whether it will still yield to Sendspin on request.
 
@@ -411,7 +411,7 @@ When a client reports `available: false`, it indicates the client is in use by a
 
 A client SHOULD report `available: false` only while it will not yield to Sendspin, and SHOULD return to `available: true` as soon as it is again willing to be taken over.
 
-#### Server behavior when a client becomes unavailable (`available: false`):
+#### Server behavior when a client becomes unavailable (`available: false`)
 
 A client becomes unavailable when it reports `available: false`, including in its initial `client/state`.
 

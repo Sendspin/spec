@@ -1,4 +1,4 @@
-## Establishing a Connection
+## Establishing a connection
 
 Sendspin has two standard ways to establish connections: server-initiated and client-initiated. Server-initiated connections are RECOMMENDED as they provide standardized multi-server behavior.
 
@@ -6,7 +6,7 @@ Servers MUST support both methods described below. Clients MUST use exactly one 
 
 Connections to an address advertised via mDNS MUST use plain `ws://`. Confidentiality and integrity are provided end to end by the [Noise layer](#encryption) inside the WebSocket payloads.
 
-### Server-Initiated Connections
+### Server-initiated connections
 
 Clients announce their presence via mDNS using:
 - Service type: `_sendspin._tcp.local.`
@@ -48,7 +48,7 @@ A displaced connection receives [`client/goodbye`](messaging.md#client--server-c
 
 A server that already holds a connection to a client MUST NOT open another connection to it for pairing. It pairs on the existing connection instead.
 
-### Client-Initiated Connections
+### Client-initiated connections
 
 If clients prefer to initiate the connection instead of waiting for the server to connect, the server MUST be discoverable via mDNS using:
 - Service type: `_sendspin-server._tcp.local.`
@@ -80,7 +80,7 @@ The **server is the Noise initiator**, the **client is the Noise responder**, re
 
 **Security properties.** Forward secrecy is provided by the ephemeral-key DH in each handshake: compromise of static keys or the PSK does not retroactively decrypt prior sessions' transport traffic (the exception is the first handshake message's payload, recoverable with the client's static key). Replay protection is provided by Noise's per-direction transport counter; a repeated or out-of-order ciphertext fails AEAD decryption and aborts the connection.
 
-### Cipher Suites
+### Cipher suites
 
 A suite specifies the `<DH>_<cipher>_<hash>` part of the full Noise protocol name. Sendspin defines two:
 
@@ -97,7 +97,7 @@ The `client_id` and `server_id` fields are the base64url-encoded (no padding) Cu
 
 **Key rotation.** Each side's static keypair is intended to be long-lived; the identifier is the public key, so rotating the keypair changes the identity. A server that rotates its static keypair (e.g., reprovisioned hardware, migrated host, lost private key) appears to clients as a different server. Operators who want to preserve identity across server moves must preserve the server's static private key (e.g., as part of the server's backup/restore set).
 
-### Pre-Shared Key
+### Pre-shared key
 
 The PSK is mixed into the handshake state at the end of the second handshake message (the `psk2` modifier). The transport-mode keys derived after the handshake therefore include the PSK, but the first handshake message's payload (sent by the server) is encrypted without the PSK mixed in.
 
@@ -127,7 +127,7 @@ The client decrypts the first handshake message's payload (possible without a PS
 
 Each [long-term PSK](README.md#definitions) is persisted in a [pairing record](pairing.md#pairing-records) alongside the server's `server_id`. After a `psk_id` match, the client verifies that the matched PSK's stored `server_id` equals the one in [`server/init`](messaging.md#server--client-serverinit); mismatch fails the handshake.
 
-### Sentinel Fallback
+### Sentinel fallback
 
 A `psk_id` lookup miss means the server referenced a credential the client cannot use: the client lost its pairing record (e.g., a [factory reset](README.md#definitions), [eviction](pairing.md#pairing-records), or storage failure), an interrupted [pairing finalize](pairing.md#server--client-serverpair-finalize) left the client without the record the server persisted, or the client holds the referenced PSK under a different category than the declared `psk_category`. On a lookup miss in the initial handshake the client completes the second handshake message with the Sentinel PSK instead of failing. The fallback applies only there: a miss during a [re-handshake](#re-handshake), and a failed stored-public-key post-match check (a misbinding, not a miss), fail the handshake as before.
 
@@ -141,7 +141,7 @@ The prologue mixed into the Noise handshake state on both sides is the concatena
 
 Both sides MUST hash the raw message bytes exactly as sent and received, not a re-encoding of the parsed message.
 
-### Failure Handling
+### Failure handling
 
 A server-side failure decided from the cleartext [`client/init`](messaging.md#client--server-clientinit) alone - an unsupported `version`, an unknown `suite`, or a message that is not valid JSON of the defined shape - is an **init failure**: the server MUST send [`server/error`](messaging.md#server--client-servererror) with the matching reason, then close the connection. The message is unauthenticated, so the reason is a hint for logging and operator display.
 
