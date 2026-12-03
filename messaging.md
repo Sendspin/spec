@@ -11,7 +11,7 @@ Once the WebSocket connection is established, the client and the server perform 
 7. Client → Server: [`client/hello`](#client--server-clienthello) (encrypted)
 8. Server → Client: [`server/activate`](#server--client-serveractivate) (encrypted)
 
-The server MUST NOT send other Sendspin messages until it sends the initial [`server/activate`](#server--client-serveractivate), except for [`server/error`](#server--client-servererror) sent in place of `server/init` on an init failure. The client MUST NOT send other Sendspin messages until it receives that activation, except that it MAY send an encrypted [`client/goodbye`](#client--server-clientgoodbye) once the initial Noise handshake has completed. Silent failures defined in [Failure Handling](connection.md#failure-handling) still close the connection without sending any further message. See [Encryption](connection.md#encryption) for cryptographic details.
+The server MUST NOT send other Sendspin messages until it sends the initial [`server/activate`](#server--client-serveractivate), except for [`server/error`](#server--client-servererror) sent in place of `server/init` on an init failure. The client MUST NOT send other Sendspin messages until it receives that activation, except that it MAY send an encrypted [`client/goodbye`](#client--server-clientgoodbye) once the initial Noise handshake has completed. Silent failures defined in [Failure handling](connection.md#failure-handling) still close the connection without sending any further message. See [Encryption](connection.md#encryption) for cryptographic details.
 
 Cleartext handshake messages (`client/init`, `server/init`, `noise/handshake`, `server/error`) are each sent as one complete WebSocket **text** message containing JSON. After the encrypted channel is established, all messages are sent as WebSocket **binary** messages carrying Noise transport messages.
 
@@ -220,9 +220,9 @@ First message sent by the client after the WebSocket connection is established. 
 
 - `client_id`: string - client's static public key (43-character base64url-encoded Curve25519, no padding). See [Identities](connection.md#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue)
 - `version`: integer - version of the core message format that the client implements (independent of role versions). MUST be `1`
-- `suite`: '25519_ChaChaPoly_SHA256' | '25519_AESGCM_SHA256' - Noise cipher suite the client picked for this connection. See [Cipher Suites](connection.md#cipher-suites)
+- `suite`: '25519_ChaChaPoly_SHA256' | '25519_AESGCM_SHA256' - Noise cipher suite the client picked for this connection. See [Cipher suites](connection.md#cipher-suites)
 
-`version` (here and in [`server/init`](#server--client-serverinit)) is an exact-match field naming the single core message format the sender speaks, not a minimum-supported version. Under this specification both sides send `1` and abort the handshake on any other value (see [Failure Handling](connection.md#failure-handling)). A future revision that requires a new core version under [Protocol evolution](README.md#protocol-evolution) will use a new value and define how it is negotiated.
+`version` (here and in [`server/init`](#server--client-serverinit)) is an exact-match field naming the single core message format the sender speaks, not a minimum-supported version. Under this specification both sides send `1` and abort the handshake on any other value (see [Failure handling](connection.md#failure-handling)). A future revision that requires a new core version under [Protocol evolution](README.md#protocol-evolution) will use a new value and define how it is negotiated.
 
 ### Server → Client: `server/init`
 
@@ -242,8 +242,8 @@ Carries one Noise handshake message. Sent twice during the handshake: once by th
 The encrypted payload carried inside each Noise handshake message is a UTF-8 JSON object:
 
 - **Noise message 1 payload** (server → client): 
-  - `psk_id`: string - 43-character base64url-encoded SHA-256 hash derived from the PSK. Used by the client to select the PSK before processing message 2; the message-1 payload is decryptable without the PSK (see [Pre-Shared Key](connection.md#pre-shared-key))
-  - `psk_category`: 'lt' | 'pr' | 'sn' - the category the server is using the referenced PSK as: long-term, pairing, or Sentinel. A `psk_id` the client holds only under a different category is a lookup miss (see [Pre-Shared Key](connection.md#pre-shared-key)). The codes share one length, so the encrypted payload's length is independent of the category
+  - `psk_id`: string - 43-character base64url-encoded SHA-256 hash derived from the PSK. Used by the client to select the PSK before processing message 2; the message-1 payload is decryptable without the PSK (see [Pre-shared key](connection.md#pre-shared-key))
+  - `psk_category`: 'lt' | 'pr' | 'sn' - the category the server is using the referenced PSK as: long-term, pairing, or Sentinel. A `psk_id` the client holds only under a different category is a lookup miss (see [Pre-shared key](connection.md#pre-shared-key)). The codes share one length, so the encrypted payload's length is independent of the category
 - **Noise message 2 payload** (client → server): the empty object as the literal two bytes `{}` (not a zero-length Noise payload)
 
 A malformed inner handshake payload (not valid UTF-8 JSON of the shape above, including a `psk_category` outside the three defined codes) is a [silent failure](connection.md#failure-handling) and closes the WebSocket.
@@ -254,7 +254,7 @@ The same `noise/handshake` message is used for the in-band [re-handshake](connec
 
 ### Server → Client: `server/error`
 
-Sent by the server in place of [`server/init`](#server--client-serverinit) when it cannot accept the client's [`client/init`](#client--server-clientinit). The server closes the connection after sending. See [Failure Handling](connection.md#failure-handling).
+Sent by the server in place of [`server/init`](#server--client-serverinit) when it cannot accept the client's [`client/init`](#client--server-clientinit). The server closes the connection after sending. See [Failure handling](connection.md#failure-handling).
 
 - `reason`: string - one of:
   - `'unsupported_version'` - the client's `version` is not one the server implements
@@ -382,7 +382,7 @@ Every message MUST carry `available` and the full state of the `client` object a
 
 - `available`: boolean - whether the client is available to participate in Sendspin playback
   - `true` - the client is operational and ready to participate in playback
-  - `false` - the client is in use by an external system and will not yield to Sendspin on request. See [External Source Handling](#external-source-handling)
+  - `false` - the client is in use by an external system and will not yield to Sendspin on request. See [External source handling](#external-source-handling)
 - `client?`: object - client-level state. A client that supports a client-level command MUST include it in its initial `client/state`; other clients omit it
   - `supported_commands`: string[] - client-level commands the server MAY send in [`server/command`](#server--client-servercommand) on this connection, subset of: `'set_name'`, empty when the client accepts none. Servers MUST ignore entries they do not recognize
   - `name`: string - current friendly name of the client, [plain text](README.md#definitions). MUST be at most 64 bytes in UTF-8
