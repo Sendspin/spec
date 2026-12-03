@@ -1933,7 +1933,7 @@ A visualization message shorter than 9 bytes is a protocol error: the client MUS
 
 Data whose timestamp is already in the past on arrival is dropped; stale visualization frames are never rendered.
 
-`loudness`, `spectrum` bins, and the `f_peak` amplitude use the full `uint16` range 0-65535, where 0 = silence and 65535 = full scale. Values are dB-scaled: -60 dB → 0, 0 dB → 65535, mapped linearly across that range. 0 dB is the RMS level of a full-scale square wave. `loudness` and `f_peak` are A-weighted, `spectrum` bins are not.
+`loudness`, `spectrum` bins, and the `f_peak` amplitude use the full `uint16` range 0-65535, where 0 = silence and 65535 = full scale. Values are dB-scaled: -60 dB → 0, 0 dB → 65535, mapped linearly across that range. 0 dB is the RMS level of a full-scale square wave. `loudness` and `f_peak` are A-weighted as defined in IEC 61672-1, `spectrum` bins are not.
 
 Servers MUST average the power of the audio channels rather than their samples. Servers SHOULD NOT smooth a value with the values of other windows of audio.
 
