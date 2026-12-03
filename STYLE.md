@@ -18,4 +18,4 @@ The source files are written in this style. Check new text against it. [CONTRIBU
 ## Headings and layout
 
 - Headings use sentence case and no trailing punctuation: `### Pairing window`. Proper names and acronyms keep their capitals.
-
+- A paragraph label is bold with the colon inside: `**Key rotation:** text`. A label can also stand alone to introduce a list.
