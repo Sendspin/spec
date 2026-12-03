@@ -343,13 +343,13 @@ Reports that the client is holding back the selected attempt: no [pairing window
 Starts the pairing [attempt](#entering-and-leaving-pairing). Sent once the pairing [`server/activate`](messaging.md#server--client-serveractivate) has arrived and the client is not [holding the attempt back](#client--server-clientpair-pending). The server MUST NOT send [`server/pair-auth`](#server--client-serverpair-auth) (static pairing code) or [`server/pair-init`](#server--client-serverpair-init) (dynamic pairing code) before receiving this message.
 
 - `pairing_index`: integer - see [Pairing index](#messages); only a match starts the attempt
-- `commit_B?`: string - `SHA-256("sendspin-pair-commit-v1" || nonce_B)` (32 bytes base64url-encoded, 43 chars). Required in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow); absent otherwise.
+- `commit_B?`: string - `SHA-256("sendspin-pair-commit-v1" || nonce_B)` (32 bytes base64url-encoded, 43 chars), required in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow), absent otherwise.
 
 #### Server → Client: `server/pair-init`
 
 Begins a [round](#rounds) in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow). In the first round it answers [`client/pair-init`](#client--server-clientpair-init) and carries the server's nonce; after [`client/pair-retry`](#client--server-clientpair-retry) it is sent without one.
 
-- `nonce_A?`: string - 32 bytes drawn from a [CSPRNG](README.md#definitions), base64url-encoded (43 chars). Present in the first round only. See [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow)
+- `nonce_A?`: string - 32 bytes drawn from a [CSPRNG](README.md#definitions), base64url-encoded (43 chars), required in the first round, absent otherwise. See [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow)
 
 On the first round's message the client derives the pairing code. On each receipt it emits the code; the operator then types or scans it into the server.
 
@@ -384,7 +384,7 @@ Asks for another [round](#rounds) of a [Dynamic Pairing Code Flow](#dynamic-pair
 Client's MCF tag, plus (in the Dynamic Pairing Code Flow) the sealed opening of the earlier commitment. In code-based pairing, the client sends [`client/pair-finalize`](#client--server-clientpair-finalize) immediately after this message without waiting for a server response.
 
 - `client_kc`: string - client's MCF tag `Tb` (64 bytes base64url-encoded, 86 chars). See [PAKE](#pake)
-- `wrapped_nonce_B?`: string - 48-byte [wrapping](#wrapping) of the preimage of `commit_B` sent earlier in [`client/pair-init`](#client--server-clientpair-init), base64url-encoded (64 chars). Present only in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow).
+- `wrapped_nonce_B?`: string - 48-byte [wrapping](#wrapping) of the preimage of `commit_B` sent earlier in [`client/pair-init`](#client--server-clientpair-init), base64url-encoded (64 chars), required in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow), absent otherwise.
 
 On receipt, the server verifies before processing [`client/pair-finalize`](#client--server-clientpair-finalize); see [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow) / [Static Pairing Code Flow](#static-pairing-code-flow).
 
@@ -392,8 +392,8 @@ On receipt, the server verifies before processing [`client/pair-finalize`](#clie
 
 Delivers the long-term PSK established by this pairing. In flows that include a PAKE round, this message is sent immediately after [`client/pair-confirm`](#client--server-clientpair-confirm) without waiting for a server response, and carries the PSK [wrapped](#wrapping) under the CPace output. In the [Pairing PSK Flow](#pairing-psk-flow), it is sent immediately after [`client/pair-init`](#client--server-clientpair-init) without waiting for a server response, carrying the PSK directly. Exactly one of the two fields is present.
 
-- `long_term_psk?`: string - 43-character base64url-encoded 32-byte [long-term PSK](README.md#definitions) (no padding). [Pairing PSK Flow](#pairing-psk-flow) only
-- `wrapped_psk?`: string - 64-character base64url-encoded 48-byte [wrapping](#wrapping) of the new [long-term PSK](README.md#definitions) (no padding). Code-based flows only
+- `long_term_psk?`: string - 43-character base64url-encoded 32-byte [long-term PSK](README.md#definitions) (no padding), required in the [Pairing PSK Flow](#pairing-psk-flow), absent otherwise
+- `wrapped_psk?`: string - 64-character base64url-encoded 48-byte [wrapping](#wrapping) of the new [long-term PSK](README.md#definitions) (no padding), required in the code-based flows, absent otherwise
 
 #### Server → Client: `server/pair-finalize`
 

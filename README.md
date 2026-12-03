@@ -634,9 +634,9 @@ Declares the server's current purpose on this connection. Sent as an encrypted m
 
 - `activities`: ('playback' | 'pairing')[] - the set of currently-active purposes on this connection. MAY be empty. Members are unordered and unique.
 - `active_roles?`: string[] - versioned roles that are active for this client (e.g., `player@v1`, `controller@v1`). Required on the first `server/activate`; persists across subsequent `server/activate` messages that omit it. MUST be empty on connections not capable of playback (see below). A client treats a first `server/activate` that omits it as carrying an empty `active_roles`.
-- `pairing?`: object - parameters of the pairing attempt this activation admits. Required when `'pairing'` is in `activities`; absent otherwise. A client ignores this field when `activities` does not include `'pairing'`.
+- `pairing?`: object - parameters of the pairing attempt this activation admits, required if `'pairing'` is in `activities`, absent otherwise. A client ignores this field when `activities` does not include `'pairing'`.
   - `method`: 'dynamic_pairing_code' | 'pairing_psk' | 'static_pairing_code' - pairing method the server picked, drawn from the client's `supported_pair_methods`.
-  - `format?`: 'digits' | 'qr_code' - the dynamic [emission format](#dynamic-pairing-code-flow), drawn from the client's `dynamic_pairing_code` descriptor. Required when `method` is `'dynamic_pairing_code'`; absent otherwise. The server selects `'qr_code'` only when its operator interface can scan a QR code.
+  - `format?`: 'digits' | 'qr_code' - the dynamic [emission format](#dynamic-pairing-code-flow), drawn from the client's `dynamic_pairing_code` descriptor, required if `method` is `'dynamic_pairing_code'`, absent otherwise. The server selects `'qr_code'` only when its operator interface can scan a QR code.
 
 The activity sets the server may legitimately declare are constrained by which PSK matched during the [Noise handshake](#encryption):
 
@@ -1267,13 +1267,13 @@ Reports that the client is holding back the selected attempt: no [pairing window
 Starts the pairing [attempt](#entering-and-leaving-pairing). Sent once the pairing [`server/activate`](#server--client-serveractivate) has arrived and the client is not [holding the attempt back](#client--server-clientpair-pending). The server MUST NOT send [`server/pair-auth`](#server--client-serverpair-auth) (static pairing code) or [`server/pair-init`](#server--client-serverpair-init) (dynamic pairing code) before receiving this message.
 
 - `pairing_index`: integer - see [Pairing index](#messages); only a match starts the attempt
-- `commit_B?`: string - `SHA-256("sendspin-pair-commit-v1" || nonce_B)` (32 bytes base64url-encoded, 43 chars). Required in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow); absent otherwise.
+- `commit_B?`: string - `SHA-256("sendspin-pair-commit-v1" || nonce_B)` (32 bytes base64url-encoded, 43 chars), required in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow), absent otherwise.
 
 #### Server → Client: `server/pair-init`
 
 Begins a [round](#rounds) in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow). In the first round it answers [`client/pair-init`](#client--server-clientpair-init) and carries the server's nonce; after [`client/pair-retry`](#client--server-clientpair-retry) it is sent without one.
 
-- `nonce_A?`: string - 32 bytes drawn from a [CSPRNG](#definitions), base64url-encoded (43 chars). Present in the first round only. See [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow)
+- `nonce_A?`: string - 32 bytes drawn from a [CSPRNG](#definitions), base64url-encoded (43 chars), required in the first round, absent otherwise. See [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow)
 
 On the first round's message the client derives the pairing code. On each receipt it emits the code; the operator then types or scans it into the server.
 
@@ -1308,7 +1308,7 @@ Asks for another [round](#rounds) of a [Dynamic Pairing Code Flow](#dynamic-pair
 Client's MCF tag, plus (in the Dynamic Pairing Code Flow) the sealed opening of the earlier commitment. In code-based pairing, the client sends [`client/pair-finalize`](#client--server-clientpair-finalize) immediately after this message without waiting for a server response.
 
 - `client_kc`: string - client's MCF tag `Tb` (64 bytes base64url-encoded, 86 chars). See [PAKE](#pake)
-- `wrapped_nonce_B?`: string - 48-byte [wrapping](#wrapping) of the preimage of `commit_B` sent earlier in [`client/pair-init`](#client--server-clientpair-init), base64url-encoded (64 chars). Present only in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow).
+- `wrapped_nonce_B?`: string - 48-byte [wrapping](#wrapping) of the preimage of `commit_B` sent earlier in [`client/pair-init`](#client--server-clientpair-init), base64url-encoded (64 chars), required in the [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow), absent otherwise.
 
 On receipt, the server verifies before processing [`client/pair-finalize`](#client--server-clientpair-finalize); see [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow) / [Static Pairing Code Flow](#static-pairing-code-flow).
 
@@ -1316,8 +1316,8 @@ On receipt, the server verifies before processing [`client/pair-finalize`](#clie
 
 Delivers the long-term PSK established by this pairing. In flows that include a PAKE round, this message is sent immediately after [`client/pair-confirm`](#client--server-clientpair-confirm) without waiting for a server response, and carries the PSK [wrapped](#wrapping) under the CPace output. In the [Pairing PSK Flow](#pairing-psk-flow), it is sent immediately after [`client/pair-init`](#client--server-clientpair-init) without waiting for a server response, carrying the PSK directly. Exactly one of the two fields is present.
 
-- `long_term_psk?`: string - 43-character base64url-encoded 32-byte [long-term PSK](#definitions) (no padding). [Pairing PSK Flow](#pairing-psk-flow) only
-- `wrapped_psk?`: string - 64-character base64url-encoded 48-byte [wrapping](#wrapping) of the new [long-term PSK](#definitions) (no padding). Code-based flows only
+- `long_term_psk?`: string - 43-character base64url-encoded 32-byte [long-term PSK](#definitions) (no padding), required in the [Pairing PSK Flow](#pairing-psk-flow), absent otherwise
+- `wrapped_psk?`: string - 64-character base64url-encoded 48-byte [wrapping](#wrapping) of the new [long-term PSK](#definitions) (no padding), required in the code-based flows, absent otherwise
 
 #### Server → Client: `server/pair-finalize`
 
@@ -1420,7 +1420,7 @@ Request the player to perform an action, e.g., change volume or mute state.
   - `volume?`: integer - volume range 0-100, required if `command` is `'volume'`, absent otherwise
   - `mute?`: boolean - true to mute, false to unmute, required if `command` is `'mute'`, absent otherwise
   - `output_delay_ms?`: integer - delay in milliseconds (0-5000), required if `command` is `'set_output_delay'`, absent otherwise
-  - `multichannel_group?`: object - the multichannel group to store, structured like the [`multichannel_group`](#client--server-clientstate-player-object) field of the player state. Only with `'set_multichannel_group'`, where leaving it out removes the stored multichannel group
+  - `multichannel_group?`: object - the multichannel group to store, structured like the [`multichannel_group`](#client--server-clientstate-player-object) field of the player state, only if `command` is `'set_multichannel_group'`, where leaving it out removes the stored multichannel group
 
 The server MUST NOT send a player command to a client before that client has sent its initial [`client/state`](#client--server-clientstate).
 
@@ -1713,10 +1713,10 @@ Control the group that's playing and switch groups. Only valid from clients whos
 
 - `controller`: object
   - `command`: 'play' | 'pause' | 'stop' | 'next' | 'previous' | 'volume' | 'mute' | 'repeat_off' | 'repeat_one' | 'repeat_all' | 'shuffle' | 'unshuffle' | 'switch' | 'seek' | 'seek_relative' - MUST be one of the values listed in `supported_commands` from the latest controller state the client received in [`server/state`](#server--client-serverstate-controller-object). The server MUST ignore commands absent from its current `supported_commands`
-  - `volume?`: integer - volume range 0-100, only set if `command` is `'volume'`
-  - `mute?`: boolean - true to mute, false to unmute, only set if `command` is `'mute'`
-  - `position_ms?`: integer - absolute playback position in milliseconds, range 0 to [`seek_max_ms`](#server--client-serverstate-controller-object), only set if `command` is `'seek'`
-  - `offset_ms?`: integer - signed offset in milliseconds from the current position (positive forward, negative backward), only set if `command` is `'seek_relative'`
+  - `volume?`: integer - volume range 0-100, required if `command` is `'volume'`, absent otherwise
+  - `mute?`: boolean - true to mute, false to unmute, required if `command` is `'mute'`, absent otherwise
+  - `position_ms?`: integer - absolute playback position in milliseconds, range 0 to [`seek_max_ms`](#server--client-serverstate-controller-object), required if `command` is `'seek'`, absent otherwise
+  - `offset_ms?`: integer - signed offset in milliseconds from the current position (positive forward, negative backward), required if `command` is `'seek_relative'`, absent otherwise
 
 #### Command behaviour
 
@@ -1847,9 +1847,9 @@ The `artwork` object in [`client/state`](#client--server-clientstate) has this s
 - `artwork`: object
   - `channels`: object[] - configuration the client wants for each artwork channel, array index is the channel number
     - `source`: 'album' | 'artist' | 'none' - artwork source type
-    - `format?`: 'jpeg' | 'png' - image format identifier. Required unless `source` is `'none'`
-    - `width?`: integer - requested width in pixels of the delivered image. Required unless `source` is `'none'`
-    - `height?`: integer - requested height in pixels of the delivered image. Required unless `source` is `'none'`
+    - `format?`: 'jpeg' | 'png' - image format identifier, required if `source` is not `'none'`
+    - `width?`: integer - requested width in pixels of the delivered image, required if `source` is not `'none'`
+    - `height?`: integer - requested height in pixels of the delivered image, required if `source` is not `'none'`
 
 The `channels` array is positional from channel 0 (length 1-4). A channel index the array does not cover is `source: 'none'`, so a client MAY truncate the array after its last active channel, keeping at least one entry.
 
@@ -1872,9 +1872,9 @@ The `artwork` object in [`stream/start`](#server--client-streamstart) has this s
 - `artwork`: object
   - `channels`: object[] - configuration for each artwork channel, array index is the channel number
     - `source`: 'album' | 'artist' | 'none' - artwork source type
-    - `format?`: 'jpeg' | 'png' - format of the encoded image. Required unless `source` is `'none'`
-    - `width?`: integer - width in pixels of the encoded image. Required unless `source` is `'none'`
-    - `height?`: integer - height in pixels of the encoded image. Required unless `source` is `'none'`
+    - `format?`: 'jpeg' | 'png' - format of the encoded image, required if `source` is not `'none'`
+    - `width?`: integer - width in pixels of the encoded image, required if `source` is not `'none'`
+    - `height?`: integer - height in pixels of the encoded image, required if `source` is not `'none'`
 
 The `channels` array is positional from channel 0 and never longer than 4. A channel the array does not cover, or whose `source` is `'none'`, is not streamed; the server SHOULD truncate the array after the last streamed channel.
 
