@@ -800,7 +800,7 @@ The server sends commands to the client. Contains a client-level command object 
 
 [Application-specific roles](#application-specific-roles) MAY also include objects in this message (keys starting with `_`).
 
-**Name:** `'set_name'` renames the client. The client MUST persist the new name across reboots and server reconnections and report it in `name` on every connection where it sends `client/state`. The latest reported `name` replaces the `name` from [`client/hello`](#client--server-clienthello), and the client uses it from then on in `client/hello`. A client that holds a [pairing record](#pairing-records) MUST NOT list `'set_name'` on an [unpaired session](#definitions). A client that holds none MAY list it there, until it is paired. The server learns the client-level commands from `client/state`, so it can rename a client only on a connection where it has activated at least one role.
+**Name:** `'set_name'` renames the client. The client MUST persist the new name across reboots and server reconnections and report it in `name` on every connection where it sends `client/state`. The latest reported `name` replaces the `name` from [`client/hello`](#client--server-clienthello), and the client uses it from then on in `client/hello`. A server SHOULD send `'set_name'` only when its operator changes the name. A client that holds a [pairing record](#pairing-records) MUST NOT list `'set_name'` on an [unpaired session](#definitions). A client that holds none MAY list it there, until it is paired. The server learns the client-level commands from `client/state`, so it can rename a client only on a connection where it has activated at least one role.
 
 ### Server → Client: `stream/start`
 
@@ -1468,7 +1468,7 @@ The timestamp indicates when the first audio sample in this chunk should be outp
 
 ## Multichannel groups
 
-A [multichannel group](#definitions) is stored on each of its members, so every server can find it without the operator setting it up again. A server stores it with `'set_multichannel_group'`, which replaces the stored multichannel group as a whole, or removes it when the command carries no `multichannel_group`. The client MUST persist its multichannel group across reboots and server reconnections and report it in [`multichannel_group`](#client--server-clientstate-player-object). When servers disagree, the last `'set_multichannel_group'` the client received wins.
+A [multichannel group](#definitions) is stored on each of its members, so every server can find it without the operator setting it up again. A server stores it with `'set_multichannel_group'`, which replaces the stored multichannel group as a whole, or removes it when the command carries no `multichannel_group`. The client MUST persist its multichannel group across reboots and server reconnections and report it in [`multichannel_group`](#client--server-clientstate-player-object). A server SHOULD send `'set_multichannel_group'` only when its operator changes the multichannel group, also to a member that missed that change while disconnected. When servers disagree, the last `'set_multichannel_group'` the client received wins.
 
 A multichannel group does not change what the client plays. The client plays the stream the server sends, as any player, and MUST NOT select or remap channels itself.
 
@@ -1628,7 +1628,7 @@ The server MUST NOT send `'start'` unless the `source` role is active, `'playbac
 
 A client MUST ignore `'start'` received while it is unavailable or while `'playback'` is not in the connection's `activities`. Becoming available again does not resume streaming without a new `'start'`.
 
-**Input name:** `'set_name'` names the input, apart from the [`name`](#client--server-clienthello) of the client: a speaker called "Living Room" can have an input called "Record player". The client MUST persist the name across reboots and server reconnections and report it in `name` on each of its connections. A client that holds a [pairing record](#pairing-records) MUST NOT list `'set_name'` on an [unpaired session](#definitions), as for the client's [`'set_name'`](#server--client-servercommand). `'set_name'` does not start or stop the input stream. A source whose input is fixed, such as an optical input, MAY report a `name` without listing `'set_name'`.
+**Input name:** `'set_name'` names the input, apart from the [`name`](#client--server-clienthello) of the client: a speaker called "Living Room" can have an input called "Record player". The client MUST persist the name across reboots and server reconnections and report it in `name` on each of its connections. A server SHOULD send `'set_name'` only when its operator changes the input name. A client that holds a [pairing record](#pairing-records) MUST NOT list `'set_name'` on an [unpaired session](#definitions), as for the client's [`'set_name'`](#server--client-servercommand). `'set_name'` does not start or stop the input stream. A source whose input is fixed, such as an optical input, MAY report a `name` without listing `'set_name'`.
 
 #### Default streaming behavior
 
