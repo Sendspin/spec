@@ -219,7 +219,7 @@ WebSocket preserves message order within each direction, but messages in opposit
 First message sent by the client after the WebSocket connection is established. Contains information necessary for conducting the Noise handshake.
 
 - `client_id`: string - client's static public key (43-character base64url-encoded Curve25519, no padding). See [Identities](connection.md#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue)
-- `version`: integer (MUST be `1`) - version of the core message format that the client implements (independent of role versions)
+- `version`: integer - version of the core message format that the client implements (independent of role versions). MUST be `1`
 - `suite`: '25519_ChaChaPoly_SHA256' | '25519_AESGCM_SHA256' - Noise cipher suite the client picked for this connection. See [Cipher Suites](connection.md#cipher-suites)
 
 `version` (here and in [`server/init`](#server--client-serverinit)) is an exact-match field naming the single core message format the sender speaks, not a minimum-supported version. Under this specification both sides send `1` and abort the handshake on any other value (see [Failure Handling](connection.md#failure-handling)). A future revision that requires a new core version under [Protocol evolution](README.md#protocol-evolution) will use a new value and define how it is negotiated.
@@ -231,7 +231,7 @@ Response to the [`client/init`](#client--server-clientinit) message with corresp
 The server sends `server/init` immediately followed by the first [`noise/handshake`](#client--server-noisehandshake) message (Noise message 1) without waiting for any client message in between.
 
 - `server_id`: string - server's static public key (43-character base64url-encoded Curve25519, no padding). See [Identities](connection.md#identities)
-- `version`: integer (MUST be `1`) - version of the core message format that the server implements (independent of role versions)
+- `version`: integer - version of the core message format that the server implements (independent of role versions). MUST be `1`
 
 ### Client ↔ Server: `noise/handshake`
 
@@ -293,7 +293,7 @@ Clients that can output audio SHOULD have the role `player`.
 - `visualizer@v1_support?`: object - required if `visualizer@v1` is listed, absent otherwise ([see visualizer@v1 support object details](roles/visualizer/v1.md#client--server-clienthello-visualizerv1-support-object))
 - `supported_pair_methods`: object - pairing methods this client currently offers, keyed by method identifier, each value a [pair-method descriptor](pairing.md#client--server-clienthello-pair-method-descriptor). Every client offers at least the Pairing PSK method (see [Pairing](pairing.md#pairing)).
 - `unpaired_access`: object - whether this client currently admits [unpaired access](pairing.md#unpaired-access)
-  - `enabled`: boolean
+  - `enabled`: boolean - true if the client currently admits unpaired access
 
 When a role version defines a support object, its key in `client/hello` or `server/hello` is the [role-version identifier](README.md#role-versioning) followed by `_support` (e.g., `player@v1_support`, `player@v2_support`). [Application-specific roles](README.md#application-specific-roles) or role versions follow the same pattern in `client/hello` (e.g., `_myapp_display@v1_support`, `player@_experimental_support`).
 
@@ -502,7 +502,7 @@ The server MUST NOT send this message when no targeted streams are active.
 
 - `server_transmitted`: integer - timestamp that the server transmitted this message in microseconds
 - `from_timestamp?`: integer - server clock time in microseconds. If present, clients keep the buffered data before this time and clear only the data at or after it, as each targeted role defines
-- `roles?`: non-empty string[] - roles to clear: [`'player'`](roles/player/v1.md#server--client-streamclear-player), [`'visualizer'`](roles/visualizer/v1.md#server--client-streamclear-visualizer), or both. Every listed role MUST have an active stream. If omitted, clears all active player and visualizer streams
+- `roles?`: string[] - non-empty list of roles to clear: [`'player'`](roles/player/v1.md#server--client-streamclear-player), [`'visualizer'`](roles/visualizer/v1.md#server--client-streamclear-visualizer), or both. Every listed role MUST have an active stream. If omitted, clears all active player and visualizer streams
 
 [Application-specific roles](README.md#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
@@ -524,7 +524,7 @@ When a group pauses, the server MUST end the active `player` and `visualizer` st
 
 The server MUST NOT send this message when no server-to-client streams are active.
 
-- `roles?`: non-empty string[] - roles to end streams for (`'player'`, `'artwork'`, `'visualizer'`). Every listed role MUST have an active stream. If omitted, ends all active streams
+- `roles?`: string[] - non-empty list of roles to end streams for (`'player'`, `'artwork'`, `'visualizer'`). Every listed role MUST have an active stream. If omitted, ends all active streams
 
 [Application-specific roles](README.md#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
@@ -540,7 +540,7 @@ Starts a client-to-server stream for one or more roles. If sent for a role whose
 
 Ends the client-to-server stream for one or more roles.
 
-- `roles?`: non-empty string[] - roles to end streams for ([`'source'`](roles/source/v1.md#client--server-client-streamend-source)). If omitted, ends all open client-to-server streams
+- `roles?`: string[] - non-empty list of roles to end streams for ([`'source'`](roles/source/v1.md#client--server-client-streamend-source)). If omitted, ends all open client-to-server streams
 
 [Application-specific roles](README.md#application-specific-roles) MAY also be included in this array (names starting with `_`).
 

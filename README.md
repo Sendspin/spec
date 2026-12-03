@@ -546,7 +546,7 @@ WebSocket preserves message order within each direction, but messages in opposit
 First message sent by the client after the WebSocket connection is established. Contains information necessary for conducting the Noise handshake.
 
 - `client_id`: string - client's static public key (43-character base64url-encoded Curve25519, no padding). See [Identities](#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue)
-- `version`: integer (MUST be `1`) - version of the core message format that the client implements (independent of role versions)
+- `version`: integer - version of the core message format that the client implements (independent of role versions). MUST be `1`
 - `suite`: '25519_ChaChaPoly_SHA256' | '25519_AESGCM_SHA256' - Noise cipher suite the client picked for this connection. See [Cipher Suites](#cipher-suites)
 
 `version` (here and in [`server/init`](#server--client-serverinit)) is an exact-match field naming the single core message format the sender speaks, not a minimum-supported version. Under this specification both sides send `1` and abort the handshake on any other value (see [Failure Handling](#failure-handling)). A future revision that requires a new core version under [Protocol evolution](#protocol-evolution) will use a new value and define how it is negotiated.
@@ -558,7 +558,7 @@ Response to the [`client/init`](#client--server-clientinit) message with corresp
 The server sends `server/init` immediately followed by the first [`noise/handshake`](#client--server-noisehandshake) message (Noise message 1) without waiting for any client message in between.
 
 - `server_id`: string - server's static public key (43-character base64url-encoded Curve25519, no padding). See [Identities](#identities)
-- `version`: integer (MUST be `1`) - version of the core message format that the server implements (independent of role versions)
+- `version`: integer - version of the core message format that the server implements (independent of role versions). MUST be `1`
 
 ### Client ↔ Server: `noise/handshake`
 
@@ -620,7 +620,7 @@ Clients that can output audio SHOULD have the role `player`.
 - `visualizer@v1_support?`: object - required if `visualizer@v1` is listed, absent otherwise ([see visualizer@v1 support object details](#client--server-clienthello-visualizerv1-support-object))
 - `supported_pair_methods`: object - pairing methods this client currently offers, keyed by method identifier, each value a [pair-method descriptor](#client--server-clienthello-pair-method-descriptor). Every client offers at least the Pairing PSK method (see [Pairing](#pairing)).
 - `unpaired_access`: object - whether this client currently admits [unpaired access](#unpaired-access)
-  - `enabled`: boolean
+  - `enabled`: boolean - true if the client currently admits unpaired access
 
 When a role version defines a support object, its key in `client/hello` or `server/hello` is the [role-version identifier](#role-versioning) followed by `_support` (e.g., `player@v1_support`, `player@v2_support`). [Application-specific roles](#application-specific-roles) or role versions follow the same pattern in `client/hello` (e.g., `_myapp_display@v1_support`, `player@_experimental_support`).
 
@@ -829,7 +829,7 @@ The server MUST NOT send this message when no targeted streams are active.
 
 - `server_transmitted`: integer - timestamp that the server transmitted this message in microseconds
 - `from_timestamp?`: integer - server clock time in microseconds. If present, clients keep the buffered data before this time and clear only the data at or after it, as each targeted role defines
-- `roles?`: non-empty string[] - roles to clear: [`'player'`](#server--client-streamclear-player), [`'visualizer'`](#server--client-streamclear-visualizer), or both. Every listed role MUST have an active stream. If omitted, clears all active player and visualizer streams
+- `roles?`: string[] - non-empty list of roles to clear: [`'player'`](#server--client-streamclear-player), [`'visualizer'`](#server--client-streamclear-visualizer), or both. Every listed role MUST have an active stream. If omitted, clears all active player and visualizer streams
 
 [Application-specific roles](#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
@@ -851,7 +851,7 @@ When a group pauses, the server MUST end the active `player` and `visualizer` st
 
 The server MUST NOT send this message when no server-to-client streams are active.
 
-- `roles?`: non-empty string[] - roles to end streams for (`'player'`, `'artwork'`, `'visualizer'`). Every listed role MUST have an active stream. If omitted, ends all active streams
+- `roles?`: string[] - non-empty list of roles to end streams for (`'player'`, `'artwork'`, `'visualizer'`). Every listed role MUST have an active stream. If omitted, ends all active streams
 
 [Application-specific roles](#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
@@ -867,7 +867,7 @@ Starts a client-to-server stream for one or more roles. If sent for a role whose
 
 Ends the client-to-server stream for one or more roles.
 
-- `roles?`: non-empty string[] - roles to end streams for ([`'source'`](#client--server-client-streamend-source)). If omitted, ends all open client-to-server streams
+- `roles?`: string[] - non-empty list of roles to end streams for ([`'source'`](#client--server-client-streamend-source)). If omitted, ends all open client-to-server streams
 
 [Application-specific roles](#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
@@ -1383,8 +1383,8 @@ State updates MUST be sent whenever a field in the `player` state object changes
   - `volume?`: integer - range 0-100, MUST be included if `'volume'` is in `supported_commands`
   - `muted?`: boolean - mute state, MUST be included if `'mute'` is in `supported_commands`
   - `output_delay_ms`: integer - output delay in milliseconds (0-5000)
-  - `required_lead_time_ms`: non-negative integer - minimum startup lead time in milliseconds (e.g., codec init, decode warmup, audio backend buffering, DAC latency). Measured from the server transmit time of the start/restart trigger (the `server_transmitted` field in [`stream/start`](#server--client-streamstart) or [`stream/clear`](#server--client-streamclear)) to the playback timestamp of the first audio chunk that can be played in full. The server treats this as a hint and MAY give less lead, except for a `stream/clear` with `from_timestamp` (see [Server Audio Send Constraints](#server-audio-send-constraints)).
-  - `min_buffer_ms`: non-negative integer - requested minimum ongoing buffer duration in milliseconds (0-5000) during playback (primarily for live streams), used to absorb network jitter and ongoing decode/playback timing variance. See [Measuring timing parameters](#client--server-clientstate-player-object).
+  - `required_lead_time_ms`: integer - minimum startup lead time in milliseconds (e.g., codec init, decode warmup, audio backend buffering, DAC latency), non-negative. Measured from the server transmit time of the start/restart trigger (the `server_transmitted` field in [`stream/start`](#server--client-streamstart) or [`stream/clear`](#server--client-streamclear)) to the playback timestamp of the first audio chunk that can be played in full. The server treats this as a hint and MAY give less lead, except for a `stream/clear` with `from_timestamp` (see [Server Audio Send Constraints](#server-audio-send-constraints)).
+  - `min_buffer_ms`: integer - requested minimum ongoing buffer duration in milliseconds (0-5000) during playback (primarily for live streams), used to absorb network jitter and ongoing decode/playback timing variance. See [Measuring timing parameters](#client--server-clientstate-player-object).
   - `supported_commands`: string[] - subset of: `'volume'`, `'mute'`, `'set_output_delay'`, `'set_multichannel_group'`, empty when the player accepts no commands
   - `format?`: object - the format the player currently prefers, which MUST be one of the entries in [`supported_formats`](#client--server-clienthello-playerv1-support-object). Absent means no overridden preference. See [format-selection rules](#client--server-clienthello-playerv1-support-object).
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST treat a `format` whose `codec` they do not recognize as absent
@@ -1649,9 +1649,9 @@ A source that becomes unavailable MUST clear any pending start authorization. If
 The `source` object in [`client-stream/start`](#client--server-client-streamstart) announces the active input stream format and provides any required codec header data. It has this structure:
 
 - `source`: object
-  - `codec`: 'opus' | 'flac' | 'pcm'
+  - `codec`: 'opus' | 'flac' | 'pcm' - codec to be used
   - `channels`: integer - number of channels, 1-8; 1 or 2 for `'opus'`
-  - `sample_rate`: integer
+  - `sample_rate`: integer - sample rate to be used
   - `bit_depth`: integer - ignored for `'opus'`
   - `codec_header?`: string - codec header encoded as standard Base64, if necessary (e.g., FLAC)
 
@@ -1956,7 +1956,7 @@ The `visualizer` object in [`client/state`](#client--server-clientstate) has thi
 
 - `visualizer`: object
   - `types`: string[] - visualization data types requested by the client: `'beat'`, `'loudness'`, `'f_peak'`, `'peak'`, `'spectrum'`. MAY be empty to request no visualization data. Servers MUST ignore types they do not recognize
-  - `rate_max`: positive integer - maximum periodic visualization frames per second per type (applies independently to `'loudness'`, `'f_peak'`, `'spectrum'`). Does not apply to `'beat'` or `'peak'` events.
+  - `rate_max`: integer - maximum periodic visualization frames per second per type (applies independently to `'loudness'`, `'f_peak'`, `'spectrum'`), greater than 0. Does not apply to `'beat'` or `'peak'` events.
   - `spectrum?`: object - spectrum configuration, required if `types` includes `'spectrum'`
     - `n_disp_bins`: integer - number of display bins (i.e. bars on a graphical equalizer)
     - `scale`: 'mel' | 'log' | 'lin' - mapping from FFT frequencies to display bins. `'mel'` uses the HTK mel formula (`m = 2595 * log10(1 + f/700)`), `'log'` uses base-10 logarithm of frequency, `'lin'` uses linear frequency spacing
