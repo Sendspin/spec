@@ -1970,7 +1970,7 @@ Bin edge `i`, for `i` from 0 to `n_disp_bins`, is the frequency `f` where `s(f) 
 
 - 1 byte: `uint8` strength
 
-Energy onset event. Fires on any transient (drum hits, cymbal crashes, attacks), independent of musical timing. `strength` 0-255 lets clients scale flash intensity. Servers SHOULD make `strength` grow with how far the onset's energy rises above the average energy of about the last 300 ms, reaching 255 at a rise of about 9 dB.
+Energy onset event. Fires on any transient (drum hits, cymbal crashes, attacks), independent of musical timing. `strength` 0-255 lets clients scale flash intensity. Servers SHOULD detect onsets on energy that is not A-weighted, and make `strength` grow with how far that energy rises above its average over about the last 300 ms, reaching 255 at a rise of about 9 dB.
 
 ## Color messages
 This section describes messages specific to clients with the `color` role, which receive colors derived from the current audio. Colors may be extracted from album artwork, provided by the music source, or manually programmed by the server.
