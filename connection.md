@@ -1,12 +1,12 @@
 ## Establishing a Connection
 
-Sendspin has two standard ways to establish connections: Server and Client initiated. Server Initiated connections are RECOMMENDED as they provide standardized multi-server behavior.
+Sendspin has two standard ways to establish connections: server-initiated and client-initiated. Server-initiated connections are RECOMMENDED as they provide standardized multi-server behavior.
 
 Servers MUST support both methods described below. Clients MUST use exactly one of the two methods at a time, advertising or discovering accordingly.
 
 Connections to an address advertised via mDNS MUST use plain `ws://`. Confidentiality and integrity are provided end to end by the [Noise layer](#encryption) inside the WebSocket payloads.
 
-### Server Initiated Connections
+### Server-Initiated Connections
 
 Clients announce their presence via mDNS using:
 - Service type: `_sendspin._tcp.local.`
@@ -48,7 +48,7 @@ A displaced connection receives [`client/goodbye`](messaging.md#client--server-c
 
 A server that already holds a connection to a client MUST NOT open another connection to it for pairing. It pairs on the existing connection instead.
 
-### Client Initiated Connections
+### Client-Initiated Connections
 
 If clients prefer to initiate the connection instead of waiting for the server to connect, the server MUST be discoverable via mDNS using:
 - Service type: `_sendspin-server._tcp.local.`

@@ -162,13 +162,13 @@ A feature that changes connection-wide behavior, such as admission or ownership,
 
 ## Establishing a Connection
 
-Sendspin has two standard ways to establish connections: Server and Client initiated. Server Initiated connections are RECOMMENDED as they provide standardized multi-server behavior.
+Sendspin has two standard ways to establish connections: server-initiated and client-initiated. Server-initiated connections are RECOMMENDED as they provide standardized multi-server behavior.
 
 Servers MUST support both methods described below. Clients MUST use exactly one of the two methods at a time, advertising or discovering accordingly.
 
 Connections to an address advertised via mDNS MUST use plain `ws://`. Confidentiality and integrity are provided end to end by the [Noise layer](#encryption) inside the WebSocket payloads.
 
-### Server Initiated Connections
+### Server-Initiated Connections
 
 Clients announce their presence via mDNS using:
 - Service type: `_sendspin._tcp.local.`
@@ -210,7 +210,7 @@ A displaced connection receives [`client/goodbye`](#client--server-clientgoodbye
 
 A server that already holds a connection to a client MUST NOT open another connection to it for pairing. It pairs on the existing connection instead.
 
-### Client Initiated Connections
+### Client-Initiated Connections
 
 If clients prefer to initiate the connection instead of waiting for the server to connect, the server MUST be discoverable via mDNS using:
 - Service type: `_sendspin-server._tcp.local.`
@@ -327,7 +327,7 @@ Connection state, such as open streams with their buffered data or the [time fil
 
 ## Communication
 
-Once the WebSocket connection is established, Client and Server perform an initial handshake before exchanging application data:
+Once the WebSocket connection is established, the client and the server perform an initial handshake before exchanging application data:
 
 1. Client → Server: [`client/init`](#client--server-clientinit) (cleartext)
 2. Server → Client: [`server/init`](#server--client-serverinit) (cleartext)
@@ -699,7 +699,7 @@ For synchronization, all timing is relative to the server's monotonic clock. The
 
 ### Client → Server: `client/state`
 
-Client sends state updates to the server. Contains client-level state and role-specific state objects.
+The client sends state updates to the server. Contains client-level state and role-specific state objects.
 
 Sent once the client is ready to report its operational status (`available`), and whenever any state changes thereafter. A client whose `player` or `source` role is active sends its initial `client/state` only after it has established [clock synchronization](#clock-synchronization). When a role that defines a state object becomes active in `active_roles`, the client MUST send an update that includes that role's object. The server MUST NOT send that role's binary data until it has received that object. For a role that defines no state object, the client's initial `client/state` opens its binary data instead. On reactivation, such roles use the latest reported `available` without requiring a new `client/state`.
 
@@ -708,7 +708,7 @@ A client whose `active_roles` are non-empty sends the initial `client/state` eve
 Every message MUST carry `available` and the full state of the `client` object and each role object it includes. Omitting an object leaves its state unchanged.
 
 - `available`: boolean - whether the client is available to participate in Sendspin playback
-  - `true` - client is operational and ready to participate in playback
+  - `true` - the client is operational and ready to participate in playback
   - `false` - the client is in use by an external system and will not yield to Sendspin on request. See [External Source Handling](#external-source-handling)
 - `client?`: object - client-level state. A client that supports a client-level command MUST include it in its initial `client/state`; other clients omit it
   - `supported_commands`: string[] - client-level commands the server MAY send in [`server/command`](#server--client-servercommand) on this connection, subset of: `'set_name'`, empty when the client accepts none. Servers MUST ignore entries they do not recognize
@@ -756,7 +756,7 @@ When a client returns to `available: true`, the server MUST NOT auto-rejoin it t
 
 ### Client → Server: `client/command`
 
-Client sends commands to the server. Contains command objects based on the client's active roles.
+The client sends commands to the server. Contains command objects based on the client's active roles.
 
 - `controller?`: object - only if the `controller` role is active ([see controller command object details](#client--server-clientcommand-controller-object))
 
@@ -772,7 +772,7 @@ The server handles it as [when the client becomes unavailable](#server-behavior-
 
 ### Server → Client: `server/state`
 
-Server sends state updates to the client. Contains role-specific state objects.
+The server sends state updates to the client. Contains role-specific state objects.
 
 Every message MUST carry the full state of each role object it includes. Omitting a role object leaves that role's state unchanged and any pending scheduled update in place. For the `metadata` and `color` objects, a future `timestamp` defers when the state takes effect (see scheduled updates for [`metadata`](#scheduled-metadata-updates) and [`color`](#scheduled-color-updates)).
 
@@ -790,7 +790,7 @@ The first `server/state` sent for a role on a connection, and the first after th
 
 ### Server → Client: `server/command`
 
-Server sends commands to the client. Contains a client-level command object and role-specific command objects.
+The server sends commands to the client. Contains a client-level command object and role-specific command objects.
 
 - `client?`: object - a client-level command
   - `command`: 'set_name' - MUST be listed in `supported_commands` from the latest `client` object the server received in [`client/state`](#client--server-clientstate); commands absent from the client's current `supported_commands` are ignored by the client
@@ -901,14 +901,14 @@ Sent by the client before gracefully closing the connection. This allows the cli
 Upon receiving this message, the server SHOULD initiate the disconnect.
 
 - `reason`: 'another_server' | 'shutdown' | 'restart' | 'user_request' | 'unauthorized' | 'pairing_required' | 'concurrent_attempt' | 'unpaired'
-  - `'another_server'` - client is switching to a different server. A client that leaves one server for another MUST send this reason to the server it is leaving. Server SHOULD NOT auto-reconnect but SHOULD show the client as available for future playback
-  - `'shutdown'` - client is shutting down. When the device is powering off or otherwise going offline and no more specific reason applies, clients SHOULD send this reason. Server SHOULD auto-reconnect
-  - `'restart'` - client is restarting and will reconnect. Server SHOULD auto-reconnect
-  - `'user_request'` - user explicitly requested to disconnect from this server. Server SHOULD NOT auto-reconnect
-  - `'unauthorized'` - the server declared an activity set or `active_roles` the client is not authorized for (see [`server/activate`](#server--client-serveractivate)). Server SHOULD NOT auto-reconnect with the same activity set
-  - `'pairing_required'` - the client refused, or no longer admits, an [unpaired access](#unpaired-access) connection because it does not have unpaired access enabled. Server SHOULD NOT auto-reconnect without pairing first
-  - `'concurrent_attempt'` - the client refused the connection under the [multiple-server admission rules](#multiple-servers-server-initiated). Server MAY retry later
-  - `'unpaired'` - the client has processed [`server/unpair`](#server--client-serverunpair) from this server. Server SHOULD NOT auto-reconnect
+  - `'another_server'` - the client is switching to a different server. A client that leaves one server for another MUST send this reason to the server it is leaving. The server SHOULD NOT auto-reconnect but SHOULD show the client as available for future playback
+  - `'shutdown'` - the client is shutting down. When the device is powering off or otherwise going offline and no more specific reason applies, clients SHOULD send this reason. The server SHOULD auto-reconnect
+  - `'restart'` - the client is restarting and will reconnect. The server SHOULD auto-reconnect
+  - `'user_request'` - user explicitly requested to disconnect from this server. The server SHOULD NOT auto-reconnect
+  - `'unauthorized'` - the server declared an activity set or `active_roles` the client is not authorized for (see [`server/activate`](#server--client-serveractivate)). The server SHOULD NOT auto-reconnect with the same activity set
+  - `'pairing_required'` - the client refused, or no longer admits, an [unpaired access](#unpaired-access) connection because it does not have unpaired access enabled. The server SHOULD NOT auto-reconnect without pairing first
+  - `'concurrent_attempt'` - the client refused the connection under the [multiple-server admission rules](#multiple-servers-server-initiated). The server MAY retry later
+  - `'unpaired'` - the client has processed [`server/unpair`](#server--client-serverunpair) from this server. The server SHOULD NOT auto-reconnect
 
 An auto-reconnect is any new connection made without an operator action, including one prompted by an mDNS response for the client, whether it reports a new service or updates a known one.
 
