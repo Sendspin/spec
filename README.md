@@ -1935,7 +1935,7 @@ Data whose timestamp is already in the past on arrival is dropped; stale visuali
 
 `loudness`, `spectrum` bins, and the `f_peak` amplitude use the full `uint16` range 0-65535, where 0 = silence and 65535 = full scale. Values are dB-scaled: -60 dB → 0, 0 dB → 65535, mapped linearly across that range. 0 dB is the RMS level of a full-scale square wave. `loudness` and `f_peak` are A-weighted, `spectrum` bins are not.
 
-Servers MUST average the power of the audio channels rather than their samples. Servers SHOULD NOT smooth a value with the values of other windows of audio. Servers SHOULD compute `f_peak` and `spectrum` over about 40 ms of audio.
+Servers MUST average the power of the audio channels rather than their samples. Servers SHOULD NOT smooth a value with the values of other windows of audio.
 
 Message types `21`, `22`, and `23` are reserved for future visualizer types within the role's 16-23 allocation and MUST NOT be used by implementations.
 
@@ -1956,7 +1956,7 @@ Musical beat event. Bit 0 is only meaningful when [`stream/start`](#server--clie
 - 2 bytes: `uint16` freq - dominant frequency in Hz (0 = no peak detected, amp MUST also be 0)
 - 2 bytes: `uint16` amp - amplitude (see scaling above)
 
-Tracks the dominant FFT bin after A-weighting, which is not always the fundamental: strong harmonics can dominate, so do not treat `f_peak` as the musical note being played.
+Tracks the dominant FFT bin after A-weighting, which is not always the fundamental: strong harmonics can dominate, so do not treat `f_peak` as the musical note being played. Servers SHOULD compute `f_peak` over about 40 ms of audio.
 
 #### `spectrum` — message type `19`
 
@@ -1964,13 +1964,22 @@ Tracks the dominant FFT bin after A-weighting, which is not always the fundament
 
 Magnitude per display bin (see scaling above). Servers MAY impose an implementation-defined upper bound of at least 256 on `n_disp_bins` to keep per-frame size sensible. When the requested `n_disp_bins` exceeds the bound, the server leaves 'spectrum' out of `types` in [`stream/start`](#server--client-streamstart-visualizer-object).
 
-Bin edge `i`, for `i` from 0 to `n_disp_bins`, is the frequency `f` where `s(f) = s(f_min) + i * (s(f_max) - s(f_min)) / n_disp_bins`, with `s` the `scale` mapping from [`client/state`](#client--server-clientstate-visualizer-object). For 'log', an `f_min` below 1 Hz counts as 1 Hz. Display bin `i` covers frequencies from edge `i` up to, but not including, edge `i + 1`. Each bin MUST sum the power in its range rather than average it. A bin entirely above half the sample rate the server analyzes at reads 0. Servers SHOULD split the power of each FFT bin between the display bins it overlaps, in proportion to the overlap in Hz. An FFT bin spans half the FFT bin spacing on either side of its frequency.
+Bin edge `i`, for `i` from 0 to `n_disp_bins`, is the frequency `f` where `s(f) = s(f_min) + i * (s(f_max) - s(f_min)) / n_disp_bins`, with `s` the `scale` mapping from [`client/state`](#client--server-clientstate-visualizer-object). For 'log', an `f_min` below 1 Hz counts as 1 Hz. Display bin `i` covers frequencies from edge `i` up to, but not including, edge `i + 1`. A bin entirely above half the sample rate the server analyzes at reads 0.
+
+Servers SHOULD compute the bins over about 40 ms of audio. Each bin MUST sum the power in its range rather than average it. An FFT bin spans half the FFT bin spacing on either side of its frequency. Servers SHOULD split the power of each FFT bin between the display bins it overlaps, in proportion to the overlap in Hz.
 
 #### `peak` — message type `20`
 
 - 1 byte: `uint8` strength
 
-Energy onset event. Fires on any transient (drum hits, cymbal crashes, attacks), independent of musical timing. `strength` 0-255 lets clients scale flash intensity. Servers SHOULD detect onsets on energy that is not A-weighted, and make `strength` grow with how far that energy rises above its average over about the preceding 300 ms, reaching 255 at a rise of about 9 dB. Servers SHOULD measure that energy over about 40 ms of audio and send a `peak` when the rise passes about 2 dB, but not within about 80 ms of the previous `peak`.
+Energy onset event. Fires on any transient (drum hits, cymbal crashes, attacks), independent of musical timing. `strength` 0-255 lets clients scale flash intensity.
+
+Servers SHOULD detect onsets as follows:
+
+1. Measure the energy of about 40 ms of audio, without A-weighting.
+2. Take the rise: how far that energy is above its average over about the preceding 300 ms, in dB.
+3. Send a `peak` when the rise passes about 2 dB, but not within about 80 ms of the previous `peak`.
+4. Make `strength` grow with the rise, reaching 255 at a rise of about 9 dB.
 
 ## Color messages
 This section describes messages specific to clients with the `color` role, which receive colors derived from the current audio. Colors may be extracted from album artwork, provided by the music source, or manually programmed by the server.
