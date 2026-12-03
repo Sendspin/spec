@@ -20,3 +20,8 @@ The source files are written in this style. Check new text against it. [CONTRIBU
 - Headings use sentence case and no trailing punctuation: `### Pairing window`. Proper names and acronyms keep their capitals.
 - A paragraph label is bold with the colon inside: `**Key rotation:** text`. A label can also stand alone to introduce a list.
 - A role file opens with ``This section describes messages specific to clients with the `x` role, which ...``. It has one section per message, in the order hello support object, `client/state`, command, `server/state`, `stream/start`, `stream/clear`, client stream messages, binary message. Each object section ends its introduction with ``The `x` object in [`message`] has this structure:``, directly above the field list.
+
+## Numbers
+
+- A unit symbol follows a numeral after a space (`150 ms`, `48 kHz`), and a unit without a numeral is spelled out (`in milliseconds`). Seconds, minutes and `characters` are always spelled out. Numbers have no thousands separator, and hex digits are lowercase.
+
