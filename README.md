@@ -20,11 +20,11 @@ Sendspin is a trademark of the Open Home Foundation. Implementing the protocol g
 
 THESE MATERIALS ARE PROVIDED “AS IS.” The Contributors and Licensees expressly disclaim any warranties (express, implied, or otherwise), including implied warranties of merchantability, non-infringement, fitness for a particular purpose, or title, related to the materials.  The entire risk as to implementing or otherwise using the materials is assumed by the implementer and user. IN NO EVENT WILL THE CONTRIBUTORS OR LICENSEES BE LIABLE TO ANY OTHER PARTY FOR LOST PROFITS OR ANY FORM OF INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES OF ANY CHARACTER FROM ANY CAUSES OF ACTION OF ANY KIND WITH RESPECT TO THIS DELIVERABLE OR ITS GOVERNING AGREEMENT, WHETHER BASED ON BREACH OF CONTRACT, TORT (INCLUDING NEGLIGENCE), OR OTHERWISE, AND WHETHER OR NOT THE OTHER MEMBER HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-## <a id="normative-language"></a>1. Normative language
+## <a id="normative-language"></a><a id="section-1"></a>1. Normative language
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174) when, and only when, they appear in all capitals, as shown here.
 
-## <a id="protocol-overview"></a>2. Protocol overview
+## <a id="protocol-overview"></a><a id="section-2"></a>2. Protocol overview
 
 A typical session, from handshake through playback to disconnect:
 
@@ -99,7 +99,7 @@ sequenceDiagram
     end
 ```
 
-## <a id="definitions"></a>3. Definitions
+## <a id="definitions"></a><a id="section-3"></a>3. Definitions
 
 - **Server** - orchestrates all devices, generates audio streams, manages players and clients, provides metadata
 - **Client** - a device or application that can play audio, capture audio inputs, visualize audio, display metadata, display colors, or provide music controls. Has different possible roles (player, source, metadata, controller, artwork, visualizer, color). Every client has a unique identifier
@@ -122,7 +122,7 @@ sequenceDiagram
 - **Paired session** - a session keyed by a long-term PSK, meaning the client holds a pairing record for the server. Sessions keyed by the pairing PSK or the Sentinel PSK are **unpaired**, which limits the server to a pairing exchange, or to normal playback and control flows where [unpaired access](#unpaired-access) is enabled. Neither side sends this on the wire: both derive it from the PSK that matched during the [Noise](#encryption) handshake.
 - **Plain text** - a string meant to be read by a person. A receiver MUST NOT interpret it as links or markup, and MUST escape it when embedding it in a format that would.
 
-## <a id="role-versioning"></a>4. Role versioning
+## <a id="role-versioning"></a><a id="section-4"></a>4. Role versioning
 
 Roles define what capabilities and responsibilities a client has. All roles use explicit versioning with the `@` character: `<role>@<version>` (e.g., `player@v1`, `controller@v1`). This role-version identifier MUST be at most 64 bytes of ASCII in 0x21-0x7e other than `"` and `\`.
 
@@ -130,7 +130,7 @@ This specification defines the following roles: [`player`](#player-messages), [`
 
 All role names and versions not starting with `_` are reserved for future revisions of this specification.
 
-### <a id="priority-and-activation"></a>4.1. Priority and activation
+### <a id="priority-and-activation"></a><a id="section-4.1"></a>4.1. Priority and activation
 
 Clients list roles in `supported_roles` in priority order (most preferred first). If a client supports multiple versions of a role, all SHOULD be listed: `["player@v2", "player@v1"]`.
 
@@ -138,19 +138,19 @@ The server activates at most one version per role family (e.g., one `player@vN`,
 
 Message object keys (e.g., `player?`, `controller?`) use unversioned role names. The server determines the appropriate version from the client's `active_roles`.
 
-### <a id="detecting-outdated-servers"></a>4.2. Detecting outdated servers
+### <a id="detecting-outdated-servers"></a><a id="section-4.2"></a>4.2. Detecting outdated servers
 
 Servers SHOULD track when clients request roles or role versions they don't implement (excluding those starting with `_`). This indicates the client supports newer role versions than the server and the server needs to be updated.
 
 This mechanism only detects role-version skew, and only because roles are exchanged after the handshake. A newer core `version`, cipher suite, or handshake (a cipher or handshake change is itself a core `version` bump) makes the [handshake](#failure-handling) abort before roles are exchanged, so that skew surfaces as a failed connection rather than through this role-request signal.
 
-### <a id="application-specific-roles"></a>4.3. Application-specific roles
+### <a id="application-specific-roles"></a><a id="section-4.3"></a>4.3. Application-specific roles
 
 Custom roles outside the specification start with `_` and MUST include an explicit version when advertised (e.g., `_myapp_controller@v1`, `_custom_display@v1`). To avoid collisions between independent vendors, custom role names SHOULD include a vendor-specific prefix (e.g., `_vendorname_role`).
 
 Their binary message types come from the unmanaged 192-255 range: an application-specific role's own definition assigns its types. Versions of one role family MAY share types, but a client MUST NOT advertise roles of different families that use the same type.
 
-## <a id="protocol-evolution"></a>5. Protocol evolution
+## <a id="protocol-evolution"></a><a id="section-5"></a>5. Protocol evolution
 
 This section describes how future revisions of this specification can add standard protocol features, roles, and role versions. It does not grant additional permissions to [application-specific roles](#application-specific-roles).
 
@@ -160,7 +160,7 @@ Future revisions of this specification MAY add optional information if older rec
 
 A feature that changes connection-wide behavior, such as admission or ownership, MUST define how both peers opt in and what happens if they do not. It MUST NOT break the protocol rules that apply to peers on other connections that have not opted in. Support for a role MUST NOT be taken as support for a separate connection-wide feature unless that role version explicitly includes it.
 
-## <a id="establishing-a-connection"></a>6. Establishing a connection
+## <a id="establishing-a-connection"></a><a id="section-6"></a>6. Establishing a connection
 
 Sendspin has two standard ways to establish connections: server-initiated and client-initiated. Server-initiated connections are RECOMMENDED as they provide standardized multi-server behavior.
 
@@ -168,7 +168,7 @@ Servers MUST support both methods described below. Clients MUST use exactly one 
 
 Connections to an address advertised via mDNS MUST use plain `ws://`. Confidentiality and integrity are provided end to end by the [Noise layer](#encryption) inside the WebSocket payloads.
 
-### <a id="server-initiated-connections"></a>6.1. Server-initiated connections
+### <a id="server-initiated-connections"></a><a id="section-6.1"></a>6.1. Server-initiated connections
 
 Clients announce their presence via mDNS using:
 - Service type: `_sendspin._tcp.local.`
@@ -184,7 +184,7 @@ The TXT `name` SHOULD match the `name` the client sends in [`client/hello`](#cli
 
 Clients MUST NOT manually connect to servers while advertising `_sendspin._tcp`.
 
-#### <a id="multiple-servers-server-initiated"></a>6.1.1. Multiple servers (server-initiated)
+#### <a id="multiple-servers-server-initiated"></a><a id="section-6.1.1"></a>6.1.1. Multiple servers (server-initiated)
 
 A client admits one connection at a time. It MAY admit more, as long as at most one admitted connection has `'playback'` in its [`activities`](#server--client-serveractivate) and at most one has `'pairing'`. One connection MAY have both.
 
@@ -210,7 +210,7 @@ A displaced connection receives [`client/goodbye`](#client--server-clientgoodbye
 
 A server that already holds a connection to a client MUST NOT open another connection to it for pairing. It pairs on the existing connection instead.
 
-### <a id="client-initiated-connections"></a>6.2. Client-initiated connections
+### <a id="client-initiated-connections"></a><a id="section-6.2"></a>6.2. Client-initiated connections
 
 If clients prefer to initiate the connection instead of waiting for the server to connect, the server MUST be discoverable via mDNS using:
 - Service type: `_sendspin-server._tcp.local.`
@@ -224,17 +224,17 @@ The TXT `name` SHOULD match the `name` the server sends in [`server/hello`](#ser
 
 Clients MUST NOT advertise `_sendspin._tcp` while using client-initiated connections.
 
-#### <a id="multiple-servers-client-initiated"></a>6.2.1. Multiple servers (client-initiated)
+#### <a id="multiple-servers-client-initiated"></a><a id="section-6.2.1"></a>6.2.1. Multiple servers (client-initiated)
 
 Unlike server-initiated connections, servers cannot reclaim clients by reconnecting. How clients handle multiple discovered servers, server selection, and switching is implementation-defined.
 
 **Note:** After this point, Sendspin works independently of how the connection was established.
 
-## <a id="encryption"></a>7. Encryption
+## <a id="encryption"></a><a id="section-7"></a>7. Encryption
 
 All Sendspin connections use end-to-end encryption based on the [Noise Protocol Framework](https://noiseprotocol.org/noise.html).
 
-### <a id="pattern"></a>7.1. Pattern
+### <a id="pattern"></a><a id="section-7.1"></a>7.1. Pattern
 
 Sendspin uses the `KKpsk2` Noise pattern. Both static keys are pre-known to both parties (the `client_id` of the client and the `server_id` of the server are the static public keys), and a [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
 
@@ -242,7 +242,7 @@ The **server is the Noise initiator**, the **client is the Noise responder**, re
 
 **Security properties:** Forward secrecy is provided by the ephemeral-key DH in each handshake: compromise of static keys or the PSK does not retroactively decrypt prior sessions' transport traffic (the exception is the first handshake message's payload, recoverable with the client's static key). Replay protection is provided by Noise's per-direction transport counter; a repeated or out-of-order ciphertext fails AEAD decryption and aborts the connection.
 
-### <a id="cipher-suites"></a>7.2. Cipher suites
+### <a id="cipher-suites"></a><a id="section-7.2"></a>7.2. Cipher suites
 
 A suite specifies the `<DH>_<cipher>_<hash>` part of the full Noise protocol name. Sendspin defines two:
 
@@ -253,13 +253,13 @@ Servers MUST support both suites. Clients MUST support at least one.
 
 The client picks one suite and announces it in [`client/init`](#client--server-clientinit); since servers are required to support every suite, no negotiation is needed.
 
-### <a id="identities"></a>7.3. Identities
+### <a id="identities"></a><a id="section-7.3"></a>7.3. Identities
 
 The `client_id` and `server_id` fields are the base64url-encoded (no padding) Curve25519 public keys of the client and server respectively, 43 characters each. These keys serve both as routing/persistence identifiers and as the static keys used in the Noise handshake. The private keys MUST be drawn from a [CSPRNG](#definitions) per device and MUST NOT be a fixed default shared across devices.
 
 **Key rotation:** Each side's static keypair is intended to be long-lived; the identifier is the public key, so rotating the keypair changes the identity. A server that rotates its static keypair (e.g., reprovisioned hardware, migrated host, lost private key) appears to clients as a different server. Operators who want to preserve identity across server moves must preserve the server's static private key (e.g., as part of the server's backup/restore set).
 
-### <a id="pre-shared-key"></a>7.4. Pre-shared key
+### <a id="pre-shared-key"></a><a id="section-7.4"></a>7.4. Pre-shared key
 
 The PSK is mixed into the handshake state at the end of the second handshake message (the `psk2` modifier). The transport-mode keys derived after the handshake therefore include the PSK, but the first handshake message's payload (sent by the server) is encrypted without the PSK mixed in.
 
@@ -289,7 +289,7 @@ The client decrypts the first handshake message's payload (possible without a PS
 
 Each [long-term PSK](#definitions) is persisted in a [pairing record](#pairing-records) alongside the server's `server_id`. After a `psk_id` match, the client verifies that the matched PSK's stored `server_id` equals the one in [`server/init`](#server--client-serverinit); mismatch fails the handshake.
 
-### <a id="sentinel-fallback"></a>7.5. Sentinel fallback
+### <a id="sentinel-fallback"></a><a id="section-7.5"></a>7.5. Sentinel fallback
 
 A `psk_id` lookup miss means the server referenced a credential the client cannot use: the client lost its pairing record (e.g., a [factory reset](#definitions), [eviction](#pairing-records), or storage failure), an interrupted [pairing finalize](#server--client-serverpair-finalize) left the client without the record the server persisted, or the client holds the referenced PSK under a different category than the declared `psk_category`. On a lookup miss in the initial handshake the client completes the second handshake message with the Sentinel PSK instead of failing. The fallback applies only there: a miss during a [re-handshake](#re-handshake), and a failed stored-public-key post-match check (a misbinding, not a miss), fail the handshake as before.
 
@@ -297,13 +297,13 @@ The server verifies the second handshake message against the PSK its first messa
 
 The session proceeds as an ordinary [unpaired](#definitions) Sentinel-keyed one, except that the server MUST NOT activate roles or declare the `'playback'` activity while its pairing record exists - the session carries a [pairing](#pairing) exchange or stays idle. The server SHOULD surface the mismatch to its operator and offer re-pairing, which replaces the record and restores normal service.
 
-### <a id="prologue"></a>7.6. Prologue
+### <a id="prologue"></a><a id="section-7.6"></a>7.6. Prologue
 
 The prologue mixed into the Noise handshake state on both sides is the concatenation of the exact bytes of [`client/init`](#client--server-clientinit) followed by the exact bytes of [`server/init`](#server--client-serverinit), as transmitted on the wire (the JSON-encoded UTF-8 message body, without the WebSocket framing). This binds the cleartext init exchange to the handshake; tampering causes the handshake to fail.
 
 Both sides MUST hash the raw message bytes exactly as sent and received, not a re-encoding of the parsed message.
 
-### <a id="failure-handling"></a>7.7. Failure handling
+### <a id="failure-handling"></a><a id="section-7.7"></a>7.7. Failure handling
 
 A server-side failure decided from the cleartext [`client/init`](#client--server-clientinit) alone - an unsupported `version`, an unknown `suite`, or a message that is not valid JSON of the defined shape - is an **init failure**: the server MUST send [`server/error`](#server--client-servererror) with the matching reason, then close the connection. The message is unauthenticated, so the reason is a hint for logging and operator display.
 
@@ -313,7 +313,7 @@ Every other handshake-phase failure - a client-side rejection of `server/init`, 
 
 Implementations SHOULD apply a timeout (e.g., 30 seconds) for each side to receive the next expected message during the prologue and Noise-handshake phases.
 
-### <a id="re-handshake"></a>7.8. Re-handshake
+### <a id="re-handshake"></a><a id="section-7.8"></a>7.8. Re-handshake
 
 The server MAY rerun the Noise handshake in transport mode to swap session keys without closing the WebSocket - typically to promote the session to paired after a successful [pairing](#pairing), to switch from Sentinel to a pairing PSK, or to rotate session keys on long-running connections.
 
@@ -325,7 +325,7 @@ The server MUST tolerate valid old-key application messages received before Nois
 
 Connection state, such as open streams with their buffered data or the [time filter](#clock-synchronization), persists across a re-handshake; only the session keys and what the handshake itself derives change.
 
-## <a id="communication"></a>8. Communication
+## <a id="communication"></a><a id="section-8"></a>8. Communication
 
 Once the WebSocket connection is established, the client and the server perform an initial handshake before exchanging application data:
 
@@ -395,7 +395,7 @@ WebSocket binary messages are used to send JSON payloads, audio chunks, media ar
 
 Receivers that discard a binary role payload MUST still process Noise messages, follow the fragmentation rules below, and perform the role's required message checks.
 
-### <a id="binary-message-type-structure"></a>8.1. Binary message type structure
+### <a id="binary-message-type-structure"></a><a id="section-8.1"></a>8.1. Binary message type structure
 
 The first byte of every decrypted binary message is its **binary message type**. A binary message whose AEAD plaintext is empty is a protocol error: the receiver MUST close the connection. So is a message of type `0` whose body is not a valid UTF-8 JSON object with a `type` string and a `payload` object. Types are assigned from the table below; each role's binary message definitions name the exact types it uses.
 
@@ -415,7 +415,7 @@ Future roles will be allocated aligned blocks of 4 or 8 types from the reserved 
 
 **Note:** Role versions share the same binary message types (e.g., `player@v1` and `player@v2` both use types 4-7).
 
-### <a id="fragmentation"></a>8.2. Fragmentation
+### <a id="fragmentation"></a><a id="section-8.2"></a>8.2. Fragmentation
 
 A single Noise transport message is limited to 65535 bytes by the Noise specification. Both defined cipher suites use a 16-byte AEAD authentication tag, and the message type byte occupies the first byte of the AEAD plaintext, so the application payload per Noise transport message is at most 65535 − 16 − 1 = 65518 bytes. Larger messages MUST be split across multiple WebSocket binary messages using the fragment message type.
 
@@ -440,7 +440,7 @@ The [ignore rules](#communication) also apply to fragmented messages. If the rec
 
 **Malformed sequences** are protocol errors; the receiver MUST close the connection. They are: a first fragment received while a fragmented message is in flight, a non-first fragment received with none in flight, a non-fragment binary message received while a fragmented message is in flight, a nonzero reserved flag bit, an `orig_type` of `1`, a fragment missing its `flags` byte, and a first fragment missing its `orig_type` byte.
 
-## <a id="clock-synchronization"></a>9. Clock synchronization
+## <a id="clock-synchronization"></a><a id="section-9"></a>9. Clock synchronization
 
 Clients send `client/time` messages to maintain an accurate mapping between their clock and the server's clock. Clients MUST send them in bursts, sending each message after the reply to the previous one arrives. When a reply does not arrive within a timeout the client chooses, the burst ends there. A burst is **valid** when it has at least 8 messages and none of its replies timed out. Clients MUST feed the filter only from valid bursts, and from each only its measurement with the lowest [`max_error`](#time-filter) above 0. Consecutive bursts MUST start no more than 10 seconds apart. Servers MUST NOT close the connection solely because a client's bursts break these rules. A server MAY drop a `client/time` request while its reply to an earlier `client/time` is still waiting to be sent.
 
@@ -450,7 +450,7 @@ Each [`server/time`](#server--client-servertime) response provides the four time
 
 A client whose `player` or `source` role is active MUST NOT send its initial `client/state` until its time filter's `count` is at least 1.
 
-### <a id="time-filter"></a>9.1. Time filter
+### <a id="time-filter"></a><a id="section-9.1"></a>9.1. Time filter
 
 The time filter estimates `offset`, the server clock minus the client clock, and `drift`, the rate at which `offset` changes. All times are in microseconds, and the filter keeps its state in double-precision floating point.
 
@@ -464,7 +464,7 @@ time_added  = T4
 
 All four timestamps are integers, and `/ 2` is integer division truncating toward zero. `measurement` is the offset this exchange observed, and `max_error`, half the round-trip delay, is the worst-case error of that offset when the network delays in the two directions differ.
 
-#### <a id="time-filter-parameters"></a>9.1.1. Time filter parameters
+#### <a id="time-filter-parameters"></a><a id="section-9.1.1"></a>9.1.1. Time filter parameters
 
 Clients SHOULD use these parameter values:
 
@@ -478,7 +478,7 @@ Clients SHOULD use these parameter values:
 | `drift_significance_threshold` | 2.0 | Signal-to-noise ratio `drift` must exceed before conversions apply it |
 | `max_error_scale` | 0.5 | Scale from `max_error` to the measurement standard deviation |
 
-#### <a id="time-filter-update"></a>9.1.2. Time filter update
+#### <a id="time-filter-update"></a><a id="section-9.1.2"></a>9.1.2. Time filter update
 
 The filter state is `offset`, `drift`, the offset variance `P_oo`, the offset-drift covariance `P_od`, the drift variance `P_dd`, `last_update`, `count`, and `use_drift`. A new filter starts with `P_oo` at infinity, `use_drift` false, and every other value at 0.
 
@@ -511,7 +511,7 @@ For each measurement:
 
 `sqrt(P_oo)` is the standard deviation of the offset estimate in microseconds.
 
-#### <a id="time-conversion"></a>9.1.3. Time conversion
+#### <a id="time-conversion"></a><a id="section-9.1.3"></a>9.1.3. Time conversion
 
 With `d` as `drift` when `use_drift` is true and 0 otherwise:
 
@@ -522,17 +522,17 @@ compute_client_time(t_server) = round((t_server - offset + d * last_update) / (1
 
 `round` rounds to the nearest integer, with halves rounded away from zero. Apart from rounding, `compute_client_time` is the inverse of `compute_server_time`.
 
-### <a id="transmit-timestamps"></a>9.2. Transmit timestamps
+### <a id="transmit-timestamps"></a><a id="section-9.2"></a>9.2. Transmit timestamps
 
 Two things report when the server transmitted a message: the `server_transmitted` field, and the `send_ahead` interval carried in binary audio chunks. The server takes this time as late as its implementation permits, after any application-level queueing or per-client scheduling, immediately before the message is encrypted for transmission. A server MUST NOT stamp a message at the time it is enqueued for later transmission.
 
 Delay accruing after that point - transport send buffering, an earlier fragmented message still in flight, link contention - is not represented in the value and is observed by the client as network delay.
 
-### <a id="receive-timestamps"></a>9.3. Receive timestamps
+### <a id="receive-timestamps"></a><a id="section-9.3"></a>9.3. Receive timestamps
 
 A receiver's receive time for a message is when the message's last byte arrived at the transport; for a [fragmented](#fragmentation) message, the last byte of its final fragment. This applies to the server's `server_received`, the client's receive time for [`server/time`](#server--client-servertime), and the player's `arrival` for audio chunks. Receivers SHOULD take it as close to that arrival as their transport permits, and MUST NOT take it later than when their WebSocket implementation delivers the WebSocket message carrying that last byte.
 
-## <a id="core-messages"></a>10. Core messages
+## <a id="core-messages"></a><a id="section-10"></a>10. Core messages
 This section describes the fundamental messages that establish communication between clients and the server. These messages handle initial handshakes, ongoing clock synchronization, stream lifecycle management, and role-based state updates and commands.
 
 Every client and server MUST implement all messages in this section regardless of their specific roles. Role-specific object details are documented in their respective role sections and need to be implemented only if the client supports that role.
@@ -541,7 +541,7 @@ Every client and server MUST implement all messages in this section regardless o
 
 WebSocket preserves message order within each direction, but messages in opposite directions can cross. Clients MUST process `stream/start`, `stream/clear`, and `stream/end` in delivery order, even when discarding role data. Servers MUST likewise process `client-stream/start` and `client-stream/end` in delivery order. The server MUST send `server/command`, `server/state`, and `group/update` messages, together with any earlier `server/activate` it has not yet sent, ahead of any binary role data it has not started transmitting.
 
-### <a id="client--server-clientinit"></a>10.1. Client → Server: `client/init`
+### <a id="client--server-clientinit"></a><a id="section-10.1"></a>10.1. Client → Server: `client/init`
 
 First message sent by the client after the WebSocket connection is established. Contains information necessary for conducting the Noise handshake.
 
@@ -551,7 +551,7 @@ First message sent by the client after the WebSocket connection is established. 
 
 `version` (here and in [`server/init`](#server--client-serverinit)) is an exact-match field naming the single core message format the sender speaks, not a minimum-supported version. Under this specification both sides send `1` and abort the handshake on any other value (see [Failure handling](#failure-handling)). A future revision that requires a new core version under [Protocol evolution](#protocol-evolution) will use a new value and define how it is negotiated.
 
-### <a id="server--client-serverinit"></a>10.2. Server → Client: `server/init`
+### <a id="server--client-serverinit"></a><a id="section-10.2"></a>10.2. Server → Client: `server/init`
 
 Response to the [`client/init`](#client--server-clientinit) message with corresponding information about the server.
 
@@ -560,7 +560,7 @@ The server sends `server/init` immediately followed by the first [`noise/handsha
 - `server_id`: string - server's static public key (43-character base64url-encoded Curve25519, no padding). See [Identities](#identities)
 - `version`: integer - version of the core message format that the server implements (independent of role versions). MUST be `1`
 
-### <a id="client--server-noisehandshake"></a>10.3. Client ↔ Server: `noise/handshake`
+### <a id="client--server-noisehandshake"></a><a id="section-10.3"></a>10.3. Client ↔ Server: `noise/handshake`
 
 Carries one Noise handshake message. Sent twice during the handshake: once by the server (Noise message 1, sent immediately after [`server/init`](#server--client-serverinit)), and once by the client in response (Noise message 2).
 
@@ -579,7 +579,7 @@ After both handshake messages have been exchanged, both sides switch to Noise tr
 
 The same `noise/handshake` message is used for the in-band [re-handshake](#re-handshake): the two messages then travel as ordinary encrypted JSON messages (binary messages, message type `0`), not bare Noise bytes. Noise message 2 is still encrypted under the pre-re-handshake transport keys; the first binary message each side sends after the handshake completes uses the new keys.
 
-### <a id="server--client-servererror"></a>10.4. Server → Client: `server/error`
+### <a id="server--client-servererror"></a><a id="section-10.4"></a>10.4. Server → Client: `server/error`
 
 Sent by the server in place of [`server/init`](#server--client-serverinit) when it cannot accept the client's [`client/init`](#client--server-clientinit). The server closes the connection after sending. See [Failure handling](#failure-handling).
 
@@ -588,7 +588,7 @@ Sent by the server in place of [`server/init`](#server--client-serverinit) when 
   - `'unsupported_suite'` - the client's `suite` is not one the server implements
   - `'malformed'` - `client/init` is not valid JSON of the defined shape
 
-### <a id="server--client-serverhello"></a>10.5. Server → Client: `server/hello`
+### <a id="server--client-serverhello"></a><a id="section-10.5"></a>10.5. Server → Client: `server/hello`
 
 First message sent by the server after the initial Noise handshake completes. Sent once per connection as an encrypted message (binary message, message type `0`).
 
@@ -596,7 +596,7 @@ First message sent by the server after the initial Noise handshake completes. Se
 - `languages?`: string[] - list of 1-8 [BCP 47](https://www.rfc-editor.org/info/bcp47) language tags in descending operator preference (e.g., `["ca", "es", "en"]`) - a hint about the languages the operator understands, informing any operator-facing output. Each tag MUST be at most 35 bytes in UTF-8
 - `source@v1_support?`: object - required if the server supports the `source@v1` role, absent otherwise ([see server-side source@v1 support object details](#server--client-serverhello-sourcev1-support-object))
 
-### <a id="client--server-clienthello"></a>10.6. Client → Server: `client/hello`
+### <a id="client--server-clienthello"></a><a id="section-10.6"></a>10.6. Client → Server: `client/hello`
 
 Sent by the client once it has received [`server/hello`](#server--client-serverhello). Sent once per connection as an encrypted message (binary message, message type `0`). Contains information about the client's capabilities and roles.
 
@@ -628,7 +628,7 @@ If a role version requires a support object, the server MUST NOT activate that v
 
 A `client/hello` MUST NOT nest deeper than 10 levels, where the root object is level 1 and each nested object or array adds one, and MUST NOT exceed 16384 bytes of UTF-8 JSON. Servers MUST NOT reject a `client/hello` for its depth or size within these limits and MAY close the connection on one that exceeds them.
 
-### <a id="server--client-serveractivate"></a>10.7. Server → Client: `server/activate`
+### <a id="server--client-serveractivate"></a><a id="section-10.7"></a>10.7. Server → Client: `server/activate`
 
 Declares the server's current purpose on this connection. Sent as an encrypted message (binary message, message type `0`). MAY be re-sent to change the activity set, active roles, or pairing parameters, subject to the activation and pairing rules.
 
@@ -680,14 +680,14 @@ Servers MUST ignore inactive-role objects in `client/state` and `client/command`
 
 Clients MUST ignore inactive-role objects in `stream/start`, `server/state`, and `server/command`, leaving their values unvalidated, and MUST discard binary messages whose type is assigned only to inactive roles. Other fields and objects for active roles are processed normally.
 
-### <a id="client--server-clienttime"></a>10.8. Client → Server: `client/time`
+### <a id="client--server-clienttime"></a><a id="section-10.8"></a>10.8. Client → Server: `client/time`
 
 Sends current internal clock timestamp (in microseconds) to the server.
 Once received, the server responds with a [`server/time`](#server--client-servertime) message containing timing information for the [time filter](#clock-synchronization).
 
 - `client_transmitted`: integer - client's internal clock timestamp in microseconds
 
-### <a id="server--client-servertime"></a>10.9. Server → Client: `server/time`
+### <a id="server--client-servertime"></a><a id="section-10.9"></a>10.9. Server → Client: `server/time`
 
 Response to the [`client/time`](#client--server-clienttime) message with timestamps for the [time filter](#clock-synchronization).
 
@@ -697,7 +697,7 @@ For synchronization, all timing is relative to the server's monotonic clock. The
 - `server_received`: integer - timestamp that the server received the `client/time` message in microseconds
 - `server_transmitted`: integer - timestamp that the server transmitted this message in microseconds
 
-### <a id="client--server-clientstate"></a>10.10. Client → Server: `client/state`
+### <a id="client--server-clientstate"></a><a id="section-10.10"></a>10.10. Client → Server: `client/state`
 
 The client sends state updates to the server. Contains client-level state and role-specific state objects.
 
@@ -720,25 +720,25 @@ Every message MUST carry `available` and the full state of the `client` object a
 
 [Application-specific roles](#application-specific-roles) MAY also include objects in this message (keys starting with `_`).
 
-### <a id="external-source-handling"></a>10.11. External source handling
+### <a id="external-source-handling"></a><a id="section-10.11"></a>10.11. External source handling
 
 A client can be taken over by a non-Sendspin activity (playing other media, another protocol, an HDMI input, and so on). How it reports this depends on whether it will still yield to Sendspin on request.
 
 Changing local availability does not itself end a server-to-client stream. Clients MUST continue processing `stream/start`, `stream/clear`, and `stream/end` while unavailable, since those messages may have been sent before the server received the availability update.
 
-#### <a id="interruptible-activity-client-stays-available"></a>10.11.1. Interruptible activity (client stays available)
+#### <a id="interruptible-activity-client-stays-available"></a><a id="section-10.11.1"></a>10.11.1. Interruptible activity (client stays available)
 
 If the external activity can be interrupted by Sendspin at any time, the client SHOULD remain `available: true` so the server can take it over.
 
 To stop taking part in its group's playback while performing non-Sendspin activity, a client MAY leave its current group with [`client/leave`](#client--server-clientleave). This is only needed while the group's `playback_state` is `'playing'`: a client in a stopped group keeps its grouping by staying, and later playback may still take it over.
 
-#### <a id="non-interruptible-activity-client-becomes-unavailable"></a>10.11.2. Non-interruptible activity (client becomes unavailable)
+#### <a id="non-interruptible-activity-client-becomes-unavailable"></a><a id="section-10.11.2"></a>10.11.2. Non-interruptible activity (client becomes unavailable)
 
 When a client reports `available: false`, it indicates the client is in use by an external system (e.g., a different audio source, HDMI input, or local media playback) and will not participate in Sendspin playback with this server until it returns to `available: true`.
 
 A client SHOULD report `available: false` only while it will not yield to Sendspin, and SHOULD return to `available: true` as soon as it is again willing to be taken over.
 
-#### <a id="server-behavior-when-a-client-becomes-unavailable-available-false"></a>10.11.3. Server behavior when a client becomes unavailable (`available: false`)
+#### <a id="server-behavior-when-a-client-becomes-unavailable-available-false"></a><a id="section-10.11.3"></a>10.11.3. Server behavior when a client becomes unavailable (`available: false`)
 
 A client becomes unavailable when it reports `available: false`, including in its initial `client/state`.
 
@@ -754,7 +754,7 @@ If the client is already in a solo group:
 
 When a client returns to `available: true`, the server MUST NOT auto-rejoin it to its previous group or restart playback. The client remains in the solo group until the server groups it for another reason, such as an explicit [`'switch'`](#switch-command-cycle), an operator action, or a start of playback that includes it.
 
-### <a id="client--server-clientcommand"></a>10.12. Client → Server: `client/command`
+### <a id="client--server-clientcommand"></a><a id="section-10.12"></a>10.12. Client → Server: `client/command`
 
 The client sends commands to the server. Contains command objects based on the client's active roles.
 
@@ -762,7 +762,7 @@ The client sends commands to the server. Contains command objects based on the c
 
 [Application-specific roles](#application-specific-roles) MAY also include objects in this message (keys starting with `_`).
 
-### <a id="client--server-clientleave"></a>10.13. Client → Server: `client/leave`
+### <a id="client--server-clientleave"></a><a id="section-10.13"></a>10.13. Client → Server: `client/leave`
 
 Leaves the client's current group. No payload fields.
 
@@ -770,7 +770,7 @@ A client sends this when it no longer wants to take part in its group's playback
 
 The server handles it as [when the client becomes unavailable](#server-behavior-when-a-client-becomes-unavailable-available-false): the client ends up in a solo group with playback stopped, and the server then treats it as a client that returned to `available: true`. Unlike becoming unavailable, a leave ends no stream by itself. Each stream continues or ends as it would for any client in the new solo group.
 
-### <a id="server--client-serverstate"></a>10.14. Server → Client: `server/state`
+### <a id="server--client-serverstate"></a><a id="section-10.14"></a>10.14. Server → Client: `server/state`
 
 The server sends state updates to the client. Contains role-specific state objects.
 
@@ -788,7 +788,7 @@ The first `server/state` sent for a role on a connection, and the first after th
 
 [Application-specific roles](#application-specific-roles) MAY also include objects in this message (keys starting with `_`).
 
-### <a id="server--client-servercommand"></a>10.15. Server → Client: `server/command`
+### <a id="server--client-servercommand"></a><a id="section-10.15"></a>10.15. Server → Client: `server/command`
 
 The server sends commands to the client. Contains a client-level command object and role-specific command objects.
 
@@ -802,7 +802,7 @@ The server sends commands to the client. Contains a client-level command object 
 
 **Name:** `'set_name'` renames the client. The client MUST persist the new name across reboots and server reconnections and report it in `name` on every connection where it sends `client/state`. The latest reported `name` replaces the `name` from [`client/hello`](#client--server-clienthello), and the client uses it from then on in `client/hello`. A server SHOULD send `'set_name'` only when its operator changes the name. A client that holds a [pairing record](#pairing-records) MUST NOT list `'set_name'` on an [unpaired session](#definitions). A client that holds none MAY list it there, until it is paired. The server learns the client-level commands from `client/state`, so it can rename a client only on a connection where it has activated at least one role.
 
-### <a id="server--client-streamstart"></a>10.16. Server → Client: `stream/start`
+### <a id="server--client-streamstart"></a><a id="section-10.16"></a>10.16. Server → Client: `stream/start`
 
 Starts a stream for one or more roles. If sent for a role that already has an active stream, updates the stream configuration without ending the stream. Each role defines how data received under the previous configuration is handled.
 
@@ -821,7 +821,7 @@ Each role's stream configuration is derived from what the client reports about i
 
 Clients may change their stream-configuration fields to adapt to changing network conditions, CPU constraints, or display requirements. The server maintains separate encoding for each client, allowing heterogeneous device capabilities within the same group.
 
-### <a id="server--client-streamclear"></a>10.17. Server → Client: `stream/clear`
+### <a id="server--client-streamclear"></a><a id="section-10.17"></a>10.17. Server → Client: `stream/clear`
 
 Clients MUST clear buffers for the specified roles without ending their streams. Used for seek operations and track jumps (switching to a different track without stopping the stream). With `from_timestamp`, it clears only the data from that time on, for example to mix an announcement into the music or to change a next track that was already buffered.
 
@@ -833,7 +833,7 @@ The server MUST NOT send this message when no targeted streams are active.
 
 [Application-specific roles](#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
-### <a id="server--client-streamend"></a>10.18. Server → Client: `stream/end`
+### <a id="server--client-streamend"></a><a id="section-10.18"></a>10.18. Server → Client: `stream/end`
 
 Ends the stream for one or more roles. Each side MUST treat the targeted streams as inactive once it sends or receives this message, even if buffered output continues.
 
@@ -855,7 +855,7 @@ The server MUST NOT send this message when no server-to-client streams are activ
 
 [Application-specific roles](#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
-### <a id="client--server-client-streamstart"></a>10.19. Client → Server: `client-stream/start`
+### <a id="client--server-client-streamstart"></a><a id="section-10.19"></a>10.19. Client → Server: `client-stream/start`
 
 Starts a client-to-server stream for one or more roles. If sent for a role whose stream is open, updates the stream configuration without ending the stream.
 
@@ -863,7 +863,7 @@ Starts a client-to-server stream for one or more roles. If sent for a role whose
 
 [Application-specific roles](#application-specific-roles) MAY also include objects in this message (keys starting with `_`).
 
-### <a id="client--server-client-streamend"></a>10.20. Client → Server: `client-stream/end`
+### <a id="client--server-client-streamend"></a><a id="section-10.20"></a>10.20. Client → Server: `client-stream/end`
 
 Ends the client-to-server stream for one or more roles.
 
@@ -871,7 +871,7 @@ Ends the client-to-server stream for one or more roles.
 
 [Application-specific roles](#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
-### <a id="server--client-groupupdate"></a>10.21. Server → Client: `group/update`
+### <a id="server--client-groupupdate"></a><a id="section-10.21"></a>10.21. Server → Client: `group/update`
 
 State update of the group this client is part of.
 
@@ -883,7 +883,7 @@ Every message MUST carry all fields listed below.
 - `group_id`: string - identifier of the group this client is part of: 32 bytes chosen by the server, base64url-encoded without padding (43 characters). A value that is not 43 base64url characters is a protocol error: the client MUST close the connection. The identifier MUST NOT change while the group exists, but MAY change after a server restart
 - `group_name`: string - friendly name of the group, [plain text](#definitions). MUST be at most 64 bytes in UTF-8
 
-### <a id="server--client-serverunpair"></a>10.22. Server → Client: `server/unpair`
+### <a id="server--client-serverunpair"></a><a id="section-10.22"></a>10.22. Server → Client: `server/unpair`
 
 Sent by a paired server to drop its own pairing record from the client. Valid regardless of the current `activities`, subject to the [initial message sequence](#communication) and [re-handshake restrictions](#re-handshake). No payload fields.
 
@@ -894,7 +894,7 @@ The server also removes its corresponding pairing record.
 - Remove the matched pairing record, send [`client/goodbye`](#client--server-clientgoodbye) reason `'unpaired'`, and close the connection.
 - If the session is [unpaired](#definitions), ignore the message and continue unchanged.
 
-### <a id="client--server-clientgoodbye"></a>10.23. Client → Server: `client/goodbye`
+### <a id="client--server-clientgoodbye"></a><a id="section-10.23"></a>10.23. Client → Server: `client/goodbye`
 
 Sent by the client before gracefully closing the connection. This allows the client to inform the server why it is disconnecting.
 
@@ -922,13 +922,13 @@ Connections may be lost without this message (e.g., crash, network loss). Client
 - Otherwise, servers SHOULD treat the drop as a session termination and not auto-reconnect; resumption, if desired, is operator-driven.
 - Servers SHOULD also apply backoff on repeated Noise-handshake failures to avoid tight reconnect loops.
 
-## <a id="pairing"></a>11. Pairing
+## <a id="pairing"></a><a id="section-11"></a>11. Pairing
 
 Pairing is the one-time setup that mutually authenticates a client and a server. The pairing flow uses the same WebSocket endpoint and [`KKpsk2`](#encryption) Noise pattern as every other connection; only the PSK fed into the handshake and the client's post-handshake routing differ (see [Pre-shared key](#pre-shared-key)). After any successful pairing both sides persist the new pairing record, then the server initiates an in-band [re-handshake](#re-handshake) to the newly delivered `long_term_psk`, promoting the channel to a paired session without closing the WebSocket.
 
 This specification defines three pairing methods. Servers MUST implement all three; clients MUST implement the pairing PSK method and MAY implement additionally other methods.
 
-### <a id="methods"></a>11.1. Methods
+### <a id="methods"></a><a id="section-11.1"></a>11.1. Methods
 
 1. **Pairing PSK** - pairing authenticated by a [pairing PSK](#definitions); no PAKE round, no pairing code. See [Pairing PSK flow](#pairing-psk-flow).
 2. **Dynamic pairing code** - pairing with a per-session [pairing code](#definitions) that the client derives from a commit-and-reveal binding to the Noise handshake and emits via an out-channel (display, speaker, etc.) for the operator to enter into the server. See [Dynamic pairing code flow](#dynamic-pairing-code-flow).
@@ -942,7 +942,7 @@ Static pairing methods (pairing PSK, static pairing code) do not use the device'
 
 Clients with a usable out-channel (display, speaker, etc.) SHOULD offer `dynamic_pairing_code` rather than `static_pairing_code`, which is intended for devices without one. Clients whose display can render a QR code should also offer the `'qr_code'` [emission format](#dynamic-pairing-code-flow).
 
-### <a id="pairing-records"></a>11.2. Pairing records
+### <a id="pairing-records"></a><a id="section-11.2"></a>11.2. Pairing records
 
 Each successful pairing produces a pairing record: the new [long-term PSK](#definitions) persisted together with the server's `server_id`. The client MUST persist the new record, replacing any record it already holds for the server.
 
@@ -952,7 +952,7 @@ A client MUST be able to store at least 5 pairing records; more is allowed. When
 
 Eviction needs no wire signal. An evicted server's next handshake references a `psk_id` the client no longer holds and lands in the [Sentinel fallback](#sentinel-fallback): the server receives an authenticated credential-mismatch signal and can offer its operator re-pairing.
 
-### <a id="entering-and-leaving-pairing"></a>11.3. Entering and leaving pairing
+### <a id="entering-and-leaving-pairing"></a><a id="section-11.3"></a>11.3. Entering and leaving pairing
 
 Pairing can run alongside playback. A [`server/activate`](#server--client-serveractivate) that adds `'pairing'` to `activities` does not by itself affect `active_roles`, streams, or group membership. Where a [pairing window](#pairing-window) holds server-driven output - the speaker playing the stream, the display showing artwork - the client suspends it locally, staying [`available`](#client--server-clientstate) throughout. Streams stay open and their timeline is unaffected: a player discards the audio scheduled during the hold and afterwards resumes in sync.
 
@@ -966,7 +966,7 @@ After sending `pair/abort` or leaving pairing, a server silently discards pairin
 
 A server MAY send such a cancelling `server/activate` at any point during a pairing attempt. On receipt the client abandons the attempt, discarding all pairing state, and proceeds under the declared activities; an abandoned attempt does not count against a [pairing window](#pairing-window), and its rounds count toward the [round limit](#rounds) only when the code was already being emitted. A server cancelling on operator action SHOULD first send [`pair/abort`](#client--server-pairabort) with reason `'user_cancelled'`, so the client can surface why the attempt ended. Servers SHOULD apply their own timeout while waiting for [`client/pair-init`](#client--server-clientpair-init), cancelling as above on expiry.
 
-### <a id="unpaired-access"></a>11.4. Unpaired access
+### <a id="unpaired-access"></a><a id="section-11.4"></a>11.4. Unpaired access
 
 A client MAY admit a server with no pairing record to activate roles or declare the `'playback'` activity. The session is [unpaired](#definitions). Whether a client admits unpaired access is governed by its `unpaired_access` setting: the default is the manufacturer's choice, changing it is a local client action (manufacturer-defined), and the current value is advertised in [`client/hello`](#client--server-clienthello) as `unpaired_access.enabled`. A client that stops admitting unpaired access closes any connection relying on it with [`client/goodbye`](#client--server-clientgoodbye) reason `'pairing_required'`.
 
@@ -978,7 +978,7 @@ While a client is unapproved, the server SHOULD identify and present it to the o
 
 **Security:** Unpaired connections are vulnerable to **man-in-the-middle attacks**. The Sentinel PSK is a published constant, and in the unpaired case neither peer's static key is bound to its identity by any authenticated out-of-band exchange; an attacker on the local network may therefore impersonate either side. The Noise handshake still provides confidentiality and replay protection for the session itself, but offers no assurance about which peer it was established with.
 
-### <a id="pairing-psk-flow"></a>11.5. Pairing PSK flow
+### <a id="pairing-psk-flow"></a><a id="section-11.5"></a>11.5. Pairing PSK flow
 
 The Noise handshake completes using the pairing PSK, authenticating both sides. After the pairing `server/activate`, the client MUST send [`client/pair-init`](#client--server-clientpair-init) followed immediately by [`client/pair-finalize`](#client--server-clientpair-finalize), without waiting for a server response.
 
@@ -1024,7 +1024,7 @@ The reference vector for `client_key = 0x00 0x01 … 0x1f` and `pairing_psk = 0x
 SP:0AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYP6BYPC4PSOLZXH5DU6V97M5XXO74HR6LZ7J5PW674PT6X37T6757Y
 ```
 
-### <a id="dynamic-pairing-code-flow"></a>11.6. Dynamic pairing code flow
+### <a id="dynamic-pairing-code-flow"></a><a id="section-11.6"></a>11.6. Dynamic pairing code flow
 
 Pairing with a per-session pairing code derived from the Noise handshake and emitted by the client via its out-channel, in one of two **emission formats** (the activation's [`format`](#server--client-serveractivate)): `'digits'` - a decimal code the operator types into the server - or `'qr_code'` - a code rendered as a QR code that the operator scans into the server. Either way, a [PAKE](#pake) round authenticates both sides. Every attempt is gesture-gated by a [pairing window](#pairing-window).
 
@@ -1104,7 +1104,7 @@ SP:14DQ6FY7E4XTOP9HJ5LV6Z3PO57YPD4XT6T97N5Y
 
 A failed key confirmation results in [`pair/abort`](#client--server-pairabort) with reason `'pairing_code_mismatch'`. A `wrapped_nonce_B` that fails to decrypt, a recovered `nonce_B` that does not match `commit_B`, or an entered code that fails the binding check is a [protocol error](#protocol-errors). Any failure discards the received `wrapped_psk`. Only when all three checks pass does the server process [`client/pair-finalize`](#client--server-clientpair-finalize), [unwrapping](#wrapping) the PSK.
 
-#### <a id="rounds"></a>11.6.1. Rounds
+#### <a id="rounds"></a><a id="section-11.6.1"></a>11.6.1. Rounds
 
 An attempt runs **rounds** against the same pairing code. A round begins with [`server/pair-init`](#server--client-serverpair-init) and ends with the client's verification of `server_kc` from [`server/pair-confirm`](#server--client-serverpair-confirm), or with the attempt. Within it the client emits the code, the operator enters it, and a separate CPace run - fresh scalars, its own `sid` - follows. On a verified `server_kc` the client continues with [`client/pair-confirm`](#client--server-clientpair-confirm). On failure the client either sends [`client/pair-retry`](#client--server-clientpair-retry), asking for another round, or ends the attempt with [`pair/abort`](#client--server-pairabort) reason `'pairing_code_mismatch'`. The client SHOULD retry, and MUST abort instead at the round limit. A retry keeps the attempt, its pairing code, and its running [attempt timeout](#entering-and-leaving-pairing) in place; the server begins the next round with a new `server/pair-init`.
 
@@ -1114,7 +1114,7 @@ The limit is not an error state - the method stays offered - and while it holds 
 
 The server MUST NOT send [`server/pair-auth`](#server--client-serverpair-auth) in a round until the operator has entered the pairing code in that round. After 20 rounds in an attempt the server MUST NOT begin another, and answers [`client/pair-retry`](#client--server-clientpair-retry) with [`pair/abort`](#client--server-pairabort) reason `'pairing_code_mismatch'`.
 
-### <a id="static-pairing-code-flow"></a>11.7. Static pairing code flow
+### <a id="static-pairing-code-flow"></a><a id="section-11.7"></a>11.7. Static pairing code flow
 
 Pairing with a fixed pairing code. The operator types it into the server, where a [PAKE](#pake) round authenticates both sides. Every attempt is gesture-gated by a [pairing window](#pairing-window).
 
@@ -1153,7 +1153,7 @@ sequenceDiagram
 
 **Server verification:** When [`client/pair-confirm`](#client--server-clientpair-confirm) arrives, the server verifies the CPace MCF tag `client_kc` before processing [`client/pair-finalize`](#client--server-clientpair-finalize). On failure the server sends [`pair/abort`](#client--server-pairabort) with reason `'pairing_code_mismatch'` and discards the received `wrapped_psk`. On success it processes `client/pair-finalize`, [unwrapping](#wrapping) the PSK.
 
-### <a id="pairing-window"></a>11.8. Pairing window
+### <a id="pairing-window"></a><a id="section-11.8"></a>11.8. Pairing window
 
 A **pairing window** is a state in which the client has decided to accept pairing attempts. The window admits attempts only on the connection that carries its first, and closes on a completed pairing, cancellation by an operator gesture on the client, window-lifetime expiry, or a new opening gesture. It is exhausted after its fifth failed attempt (the client's verification of `server_kc` fails) in the static pairing code flow or at the [round limit](#rounds) in the dynamic pairing code flow: it stays open but admits no further attempts. Drop of its connection frees an unexhausted window for another connection's first attempt. An attempt that ends any other way - timed out or cancelled - neither closes nor exhausts the window.
 
@@ -1166,11 +1166,11 @@ An attempt is **gesture-gated** - the client withholds [`client/pair-init`](#cli
 - **Signal to the server:** The client sends [`client/pair-init`](#client--server-clientpair-init) once the window is open and the [`server/activate`](#server--client-serveractivate) has arrived; while a gesture is awaited it signals [`client/pair-pending`](#client--server-clientpair-pending), optionally naming the gesture in `message`. The server MUST NOT send [`server/pair-auth`](#server--client-serverpair-auth) or [`server/pair-init`](#server--client-serverpair-init) until it has received `client/pair-init`.
 - **Out-channel hold:** A client that offers `dynamic_pairing_code` MUST suspend all server-driven output, not only on the emitting out-channel, while a window is open or an attempt it gates is in progress, emitting nothing but pairing state: the code during a dynamic attempt, otherwise its pairing state, such as that it is waiting (see [Forged emission](#dynamic-pairing-code-flow)).
 
-### <a id="pairing-code-presentation"></a>11.9. Pairing code presentation
+### <a id="pairing-code-presentation"></a><a id="section-11.9"></a>11.9. Pairing code presentation
 
 Grouping is presentation-only: the pairing code value is the contiguous digits, and separators never enter derivation, entry, or `PRS`. The 6-digit dynamic pairing code SHOULD be presented grouped `3-3`, the 8-digit static pairing code `4-4`, with a hyphen between groups (`123-456`, `1234-5678`). Servers SHOULD present matching grouped entry that makes the expected length evident (e.g., one slot per digit) and SHOULD strip separator characters (spaces, hyphens) from typed input.
 
-### <a id="pairing-token"></a>11.10. Pairing token
+### <a id="pairing-token"></a><a id="section-11.10"></a>11.10. Pairing token
 
 A **pairing token** is a single case-insensitive ASCII string carrying a pairing secret, which the operator transfers out of band (copy/paste, QR scan) from the client into the server. A token is a fixed `SP:` prefix, a version, and a base32-encoded body:
 
@@ -1196,7 +1196,7 @@ Decoding reverses the transform and MUST be lenient with operator-supplied input
 
 A decoder MUST reject malformed input, including a payload shorter than its version defines. Payload bytes beyond those the version defines are reserved for future extension: a decoder MUST ignore them.
 
-### <a id="pake"></a>11.11. PAKE
+### <a id="pake"></a><a id="section-11.11"></a>11.11. PAKE
 
 The code-based pairing flows use **CPACE-X25519-SHA512** as the PAKE construction, defined in [draft-irtf-cfrg-cpace-21](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/21/). The protocol runs in initiator-responder mode with explicit Mutual Confirmation Flow (MCF). The server takes role `A` (initiator); the client takes role `B` (responder).
 
@@ -1217,7 +1217,7 @@ The four pairing message fields carry the corresponding CPace values, base64url-
 | `server_kc` | [`server/pair-confirm`](#server--client-serverpair-confirm) | `Ta` (server's MCF tag, HMAC-SHA-512) | 64 | 86 |
 | `client_kc` | [`client/pair-confirm`](#client--server-clientpair-confirm) | `Tb` (client's MCF tag, HMAC-SHA-512) | 64 | 86 |
 
-### <a id="wrapping"></a>11.12. Wrapping
+### <a id="wrapping"></a><a id="section-11.12"></a>11.12. Wrapping
 
 In the code-based flows, two values cross the wire only sealed under the CPace output: the new long-term PSK, carried as `wrapped_psk` in [`client/pair-finalize`](#client--server-clientpair-finalize), and - in the dynamic pairing code flow - the commitment opening `nonce_B`, carried as `wrapped_nonce_B` in [`client/pair-confirm`](#client--server-clientpair-confirm). Both sides derive a key per field:
 
@@ -1227,11 +1227,11 @@ K_wrap = SHA-256(label || sid || ISK)
 
 with `label` `"sendspin-pair-psk-wrap-v1"` for `wrapped_psk` and `"sendspin-pair-nonce-wrap-v1"` for `wrapped_nonce_B`. The hash input is the UTF-8 bytes of the literal label (no separator, no NUL terminator) followed by `sid` (the CPace session id defined in [PAKE](#pake), raw) and `ISK` (the 64-byte CPace intermediate session key, raw). To wrap, the client encrypts the 32-byte value with the AEAD of the connection's negotiated [cipher suite](#cipher-suites), key `K_wrap`, a 12-byte all-zero nonce, and empty associated data; the field carries the 48-byte ciphertext-plus-tag, base64url-encoded without padding (64 characters). To unwrap, the server decrypts with the same AEAD, key, and nonce, recovering the 32-byte value.
 
-### <a id="protocol-errors"></a>11.13. Protocol errors
+### <a id="protocol-errors"></a><a id="section-11.13"></a>11.13. Protocol errors
 
 A condition during pairing that no conformant peer produces - a malformed or missing field, a CPace share with the wrong length or encoding a low-order point, a revealed nonce that does not match its commitment, an entered code that fails the binding check, a `wrapped_nonce_B` or `wrapped_psk` that fails to decrypt, a delivered long-term PSK equal to the Sentinel PSK or to the pairing PSK the connection is keyed by - is a **protocol error**: the detecting side closes the WebSocket without sending any application-level error message, and persists nothing.
 
-### <a id="client--server-clienthello-pair-method-descriptor"></a>11.14. Client → Server: `client/hello` pair-method descriptor
+### <a id="client--server-clienthello-pair-method-descriptor"></a><a id="section-11.14"></a>11.14. Client → Server: `client/hello` pair-method descriptor
 
 `supported_pair_methods` in [`client/hello`](#client--server-clienthello) is an object keyed by pairing method identifier. Each value is a descriptor object that advertises the kind of operator interaction the client expects so the server can render appropriate UX.
 
@@ -1247,7 +1247,7 @@ A condition during pairing that no conformant peer produces - a malformed or mis
 
 A server MUST ignore a key it does not recognize - leaving its value unvalidated - and select only among the rest. It MUST likewise ignore unrecognized `formats`, `out_channels`, and `locations` values, treating a `dynamic_pairing_code` left with no recognized format or no recognized channel as an unrecognized key. Identifiers not defined here are reserved for future revisions of this specification. As with [unimplemented roles](#detecting-outdated-servers), servers SHOULD track ignored identifiers: they indicate the client speaks a newer revision than the server.
 
-### <a id="messages"></a>11.15. Messages
+### <a id="messages"></a><a id="section-11.15"></a>11.15. Messages
 
 The pairing messages below are listed in the order they appear in the dynamic pairing code flow (the most complete sequence). The static pairing code flow omits the [`server/pair-init`](#server--client-serverpair-init) and [`client/pair-retry`](#client--server-clientpair-retry) messages and the `commit_B` / `wrapped_nonce_B` fields; the pairing PSK flow additionally omits all `pair-pending`, `pair-auth`, and `pair-confirm` messages.
 
@@ -1255,21 +1255,21 @@ The pairing messages below are listed in the order they appear in the dynamic pa
 
 **Pairing index:** [`client/pair-pending`](#client--server-clientpair-pending) and [`client/pair-init`](#client--server-clientpair-init) carry a `pairing_index` - the number of pairing [`server/activate`](#server--client-serveractivate) messages received since the last Noise handshake. A value lower than the server's own count is a leftover from a superseded pairing and is discarded silently; a higher value is a [protocol error](#protocol-errors).
 
-#### <a id="client--server-clientpair-pending"></a>11.15.1. Client → Server: `client/pair-pending`
+#### <a id="client--server-clientpair-pending"></a><a id="section-11.15.1"></a>11.15.1. Client → Server: `client/pair-pending`
 
 Reports that the client is holding back the selected attempt: no [pairing window](#pairing-window) is open, or the open one is exhausted. Sent immediately on receiving such a pairing [`server/activate`](#server--client-serveractivate); [`client/pair-init`](#client--server-clientpair-init) follows once the client is ready. Does not start the [attempt](#entering-and-leaving-pairing) or its timeout. The server SHOULD surface the pending state and any `message` to the operator and apply its own timeout (see [Entering and leaving pairing](#entering-and-leaving-pairing)).
 
 - `pairing_index`: integer - see [Pairing index](#messages)
 - `message?`: string - a short [plain text](#definitions) sentence for the operator, such as what to do to proceed, preferably in one of the server's [`languages`](#server--client-serverhello). MUST be at most 200 bytes in UTF-8. It comes from an unauthenticated peer: the server shows it attributed to the device
 
-#### <a id="client--server-clientpair-init"></a>11.15.2. Client → Server: `client/pair-init`
+#### <a id="client--server-clientpair-init"></a><a id="section-11.15.2"></a>11.15.2. Client → Server: `client/pair-init`
 
 Starts the pairing [attempt](#entering-and-leaving-pairing). Sent once the pairing [`server/activate`](#server--client-serveractivate) has arrived and the client is not [holding the attempt back](#client--server-clientpair-pending). The server MUST NOT send [`server/pair-auth`](#server--client-serverpair-auth) (static pairing code) or [`server/pair-init`](#server--client-serverpair-init) (dynamic pairing code) before receiving this message.
 
 - `pairing_index`: integer - see [Pairing index](#messages); only a match starts the attempt
 - `commit_B?`: string - `SHA-256("sendspin-pair-commit-v1" || nonce_B)` (32 bytes base64url-encoded, 43 characters), required in the [dynamic pairing code flow](#dynamic-pairing-code-flow), absent otherwise
 
-#### <a id="server--client-serverpair-init"></a>11.15.3. Server → Client: `server/pair-init`
+#### <a id="server--client-serverpair-init"></a><a id="section-11.15.3"></a>11.15.3. Server → Client: `server/pair-init`
 
 Begins a [round](#rounds) in the [dynamic pairing code flow](#dynamic-pairing-code-flow). In the first round it answers [`client/pair-init`](#client--server-clientpair-init) and carries the server's nonce; after [`client/pair-retry`](#client--server-clientpair-retry) it is sent without one.
 
@@ -1277,19 +1277,19 @@ Begins a [round](#rounds) in the [dynamic pairing code flow](#dynamic-pairing-co
 
 On the first round's message the client derives the pairing code. On each receipt it emits the code; the operator then types or scans it into the server.
 
-#### <a id="server--client-serverpair-auth"></a>11.15.4. Server → Client: `server/pair-auth`
+#### <a id="server--client-serverpair-auth"></a><a id="section-11.15.4"></a>11.15.4. Server → Client: `server/pair-auth`
 
 Server's CPace public share. Sent once the server has both received [`client/pair-init`](#client--server-clientpair-init) and obtained the pairing code from the operator. In the static pairing code flow the pairing code is available to the operator from the start; in the dynamic pairing code flow the client emits it after [`server/pair-init`](#server--client-serverpair-init).
 
 - `pake_msg_1`: string - server's CPace public share `Ya` (32 bytes base64url-encoded, 43 characters). See [PAKE](#pake)
 
-#### <a id="client--server-clientpair-auth"></a>11.15.5. Client → Server: `client/pair-auth`
+#### <a id="client--server-clientpair-auth"></a><a id="section-11.15.5"></a>11.15.5. Client → Server: `client/pair-auth`
 
 Client's CPace public share, sent in response to [`server/pair-auth`](#server--client-serverpair-auth).
 
 - `pake_msg_2`: string - client's CPace public share `Yb` (32 bytes base64url-encoded, 43 characters). See [PAKE](#pake)
 
-#### <a id="server--client-serverpair-confirm"></a>11.15.6. Server → Client: `server/pair-confirm`
+#### <a id="server--client-serverpair-confirm"></a><a id="section-11.15.6"></a>11.15.6. Server → Client: `server/pair-confirm`
 
 Server's MCF tag, sent after the server has derived its CPace session key from `Yb`.
 
@@ -1297,13 +1297,13 @@ Server's MCF tag, sent after the server has derived its CPace session key from `
 
 On receipt, the client verifies `server_kc` before sending [`client/pair-confirm`](#client--server-clientpair-confirm); see [Dynamic pairing code flow](#dynamic-pairing-code-flow) / [Static pairing code flow](#static-pairing-code-flow).
 
-#### <a id="client--server-clientpair-retry"></a>11.15.7. Client → Server: `client/pair-retry`
+#### <a id="client--server-clientpair-retry"></a><a id="section-11.15.7"></a>11.15.7. Client → Server: `client/pair-retry`
 
 Asks for another [round](#rounds) of a [dynamic pairing code flow](#dynamic-pairing-code-flow) attempt. Sent in place of [`client/pair-confirm`](#client--server-clientpair-confirm) when `server_kc` fails to verify and the client admits another round.
 
 No payload fields.
 
-#### <a id="client--server-clientpair-confirm"></a>11.15.8. Client → Server: `client/pair-confirm`
+#### <a id="client--server-clientpair-confirm"></a><a id="section-11.15.8"></a>11.15.8. Client → Server: `client/pair-confirm`
 
 Client's MCF tag, plus (in the dynamic pairing code flow) the sealed opening of the earlier commitment. In code-based pairing, the client sends [`client/pair-finalize`](#client--server-clientpair-finalize) immediately after this message without waiting for a server response.
 
@@ -1312,20 +1312,20 @@ Client's MCF tag, plus (in the dynamic pairing code flow) the sealed opening of 
 
 On receipt, the server verifies before processing [`client/pair-finalize`](#client--server-clientpair-finalize); see [Dynamic pairing code flow](#dynamic-pairing-code-flow) / [Static pairing code flow](#static-pairing-code-flow).
 
-#### <a id="client--server-clientpair-finalize"></a>11.15.9. Client → Server: `client/pair-finalize`
+#### <a id="client--server-clientpair-finalize"></a><a id="section-11.15.9"></a>11.15.9. Client → Server: `client/pair-finalize`
 
 Delivers the long-term PSK established by this pairing. In flows that include a PAKE round, this message is sent immediately after [`client/pair-confirm`](#client--server-clientpair-confirm) without waiting for a server response, and carries the PSK [wrapped](#wrapping) under the CPace output. In the [pairing PSK flow](#pairing-psk-flow), it is sent immediately after [`client/pair-init`](#client--server-clientpair-init) without waiting for a server response, carrying the PSK directly. Exactly one of the two fields is present.
 
 - `long_term_psk?`: string - 43-character base64url-encoded 32-byte [long-term PSK](#definitions) (no padding), required in the [pairing PSK flow](#pairing-psk-flow), absent otherwise
 - `wrapped_psk?`: string - 64-character base64url-encoded 48-byte [wrapping](#wrapping) of the new [long-term PSK](#definitions) (no padding), required in the code-based flows, absent otherwise
 
-#### <a id="server--client-serverpair-finalize"></a>11.15.10. Server → Client: `server/pair-finalize`
+#### <a id="server--client-serverpair-finalize"></a><a id="section-11.15.10"></a>11.15.10. Server → Client: `server/pair-finalize`
 
 Acknowledges that the server has persisted the pairing record. After receiving this message, the client persists its own record.
 
 No payload fields.
 
-#### <a id="client--server-pairabort"></a>11.15.11. Client ↔ Server: `pair/abort`
+#### <a id="client--server-pairabort"></a><a id="section-11.15.11"></a>11.15.11. Client ↔ Server: `pair/abort`
 
 Aborts a pairing attempt, started or not. With reason `'concurrent_attempt'` the sender closes the connection after sending, otherwise the connection stays open. A `pair/abort` received after the receiver has itself ended the attempt has no effect.
 
@@ -1336,14 +1336,14 @@ Aborts a pairing attempt, started or not. With reason `'concurrent_attempt'` the
   - `'pairing_code_mismatch'` (client or server) - PAKE key-confirmation failed
   - `'user_cancelled'` (client or server) - operator aborted the pairing through a local UI
 
-## <a id="player-messages"></a>12. Player messages
+## <a id="player-messages"></a><a id="section-12"></a>12. Player messages
 This section describes messages specific to clients with the `player` role, which handle audio output and synchronized playback. Player clients receive timestamped audio data, manage their own volume and mute state, and can change their preferred audio format based on their capabilities and current conditions.
 
 Volume values (0-100) represent perceived loudness, not linear amplitude (e.g., volume 50 should be perceived as half as loud as volume 100). Clients SHOULD convert volume to a linear amplitude (the gain applied to samples, where 1.0 is full scale and 0 is silent) as `amplitude = (volume / 100)^1.5`. To avoid audible clicks, clients SHOULD apply volume changes over a short ramp.
 
 `volume` and `muted` are independent: a volume change (via [`server/command`](#server--client-servercommand) or a group volume command) MUST NOT clear the mute state.
 
-### <a id="client--server-clienthello-playerv1-support-object"></a>12.1. Client → Server: `client/hello` player@v1 support object
+### <a id="client--server-clienthello-playerv1-support-object"></a><a id="section-12.1"></a>12.1. Client → Server: `client/hello` player@v1 support object
 
 The `player@v1_support` object in [`client/hello`](#client--server-clienthello) has this structure:
 
@@ -1371,7 +1371,7 @@ For each [`stream/start`](#server--client-streamstart) the server SHOULD select 
 
 `codec_header` uses standard Base64 ([RFC 4648 section 4](https://www.rfc-editor.org/rfc/rfc4648#section-4), padding included).
 
-### <a id="client--server-clientstate-player-object"></a>12.2. Client → Server: `client/state` player object
+### <a id="client--server-clientstate-player-object"></a><a id="section-12.2"></a>12.2. Client → Server: `client/state` player object
 
 Informs the server of player-specific state changes. Only for clients whose `player` role is active.
 
@@ -1409,7 +1409,7 @@ The `player` object in [`client/state`](#client--server-clientstate) has this st
 
 **Format preference:** When `format` changes while a `player` stream is active, the server re-derives the stream format and sends a [`stream/start`](#server--client-streamstart) if it changed; with no active stream, the preference applies to the next stream the server starts (see [`stream/start`](#server--client-streamstart)). Clients can use this to adapt to changing network conditions or CPU constraints. The server maintains separate encoding for each client, allowing heterogeneous device capabilities within the same group.
 
-### <a id="server--client-servercommand-player-object"></a>12.3. Server → Client: `server/command` player object
+### <a id="server--client-servercommand-player-object"></a><a id="section-12.3"></a>12.3. Server → Client: `server/command` player object
 
 Request the player to perform an action (e.g., change volume or mute state).
 
@@ -1424,7 +1424,7 @@ The `player` object in [`server/command`](#server--client-servercommand) has thi
 
 The server MUST NOT send a player command to a client before that client has sent its initial [`client/state`](#client--server-clientstate).
 
-### <a id="server--client-streamstart-player-object"></a>12.4. Server → Client: `stream/start` player object
+### <a id="server--client-streamstart-player-object"></a><a id="section-12.4"></a>12.4. Server → Client: `stream/start` player object
 
 The `player` object in [`stream/start`](#server--client-streamstart) has this structure:
 
@@ -1441,13 +1441,13 @@ When the `player` object changes the format of an active stream, chunks sent bef
 
 Clients MUST keep buffered chunks and decode each chunk in the format that was in effect when it was received, and SHOULD switch their output between formats without adding a gap. A player that cannot switch its output between the formats it lists without a gap SHOULD list a single `sample_rate` and `channels` in [`supported_formats`](#client--server-clienthello-playerv1-support-object), in which case the server resamples for it.
 
-### <a id="server--client-streamclear-player"></a>12.5. Server → Client: `stream/clear` player
+### <a id="server--client-streamclear-player"></a><a id="section-12.5"></a>12.5. Server → Client: `stream/clear` player
 
 When [`stream/clear`](#server--client-streamclear) includes the `player` role, clients MUST clear all buffered audio chunks and continue with chunks received after this message.
 
 When the message carries `from_timestamp`, clients MUST instead discard only the buffered chunks whose timestamp is at or after `from_timestamp`, keep playing the earlier chunks without interruption, and continue with chunks received after this message. Discarded chunks count as never sent. If audio at or after `from_timestamp` is already buffered in the client's audio backend and the client cannot discard it, that audio still plays, and the client MUST drop the audio of chunks received after this message up to where it ends. The first chunk after this message can therefore have an earlier timestamp than chunks received before it. The clear does not change the stream's format: chunks after it use the format of the latest `stream/start`. Servers MUST set `from_timestamp` to the timestamp of a chunk they sent in the current stream, and SHOULD timestamp the first chunk after this message to start at `from_timestamp` and MUST NOT timestamp it to start earlier.
 
-### <a id="server--client-audio-chunks-binary"></a>12.6. Server → Client: Audio chunks (binary)
+### <a id="server--client-audio-chunks-binary"></a><a id="section-12.6"></a>12.6. Server → Client: Audio chunks (binary)
 
 Servers MUST NOT send audio chunks outside an active player stream.
 
@@ -1466,7 +1466,7 @@ The timestamp indicates when the first audio sample in this chunk should be outp
 
 `send_ahead` carries no scheduling meaning and MUST NOT affect when the chunk is played; players use it only to measure arrival delay (see [Measuring timing parameters](#client--server-clientstate-player-object)).
 
-## <a id="multichannel-groups"></a>13. Multichannel groups
+## <a id="multichannel-groups"></a><a id="section-13"></a>13. Multichannel groups
 
 A [multichannel group](#definitions) is stored on each of its members, so every server can find it without the operator setting it up again. A server stores it with `'set_multichannel_group'`, which replaces the stored multichannel group as a whole, or removes it when the command carries no `multichannel_group`. The client MUST persist its multichannel group across reboots and server reconnections and report it in [`multichannel_group`](#client--server-clientstate-player-object). A server SHOULD send `'set_multichannel_group'` only when its operator changes the multichannel group, also to a member that missed that change while disconnected. When servers disagree, the last `'set_multichannel_group'` the client received wins.
 
@@ -1497,18 +1497,18 @@ Several speakers MAY play the same channel, such as two subwoofers. A `channel` 
 - Removes a multichannel group by sending every member a `'set_multichannel_group'` without `multichannel_group`, and removes a single member the same way. A member that misses a change to its multichannel group while disconnected still reports the old values when it comes back, and the server SHOULD then send it the change. A multichannel group whose members do not list `'set_multichannel_group'` can only be changed on the device.
 - Treats members that report different names for the same `id`, such as after a rename one of them missed, as one multichannel group, and MAY show any of these names.
 
-## <a id="playback-synchronization"></a>14. Playback synchronization
+## <a id="playback-synchronization"></a><a id="section-14"></a>14. Playback synchronization
 
 This section defines rules that require all implementations to provide a good experience, keeping playback seamlessly synchronized between speakers. While implementations can choose their own strategy, this section describes the minimal requirements that must be met by players. For a recommended strategy that is compliant, see the [Suggested correction strategy](#suggested-correction-strategy) subsection below.
 
-### <a id="correction-quality"></a>14.1. Correction quality
+### <a id="correction-quality"></a><a id="section-14.1"></a>14.1. Correction quality
 
 - **Steady state:** Playback is in steady state from 10 seconds after the last disturbance. Disturbances are a new connection, a [`stream/start`](#server--client-streamstart) that begins buffering from empty, a [`stream/clear`](#server--client-streamclear) without `from_timestamp`, recovery from a buffer underrun, a change to [`output_delay_ms`](#client--server-clientstate-player-object), a change of the audio output device or its latency, and a time filter update that moves the [error](#sync-accuracy) outside ±1 ms.
 - **Inaudible corrections:** In steady state, individual corrections MUST NOT produce audible noise, warble, or distortion during normal listening.
 - **Maximum speed deviation:** The effective playback speed MUST stay within ±0.5% of normal speed, measured as a sliding average over 150 ms. This bounds continuous correction. A discrete one-shot resynchronization outside steady state is not a speed deviation and is exempt.
 - **Soft correction:** When the [error](#sync-accuracy) leaves ±1 ms during playback and the speed cap allows bringing it back within ±1 ms in 10 seconds, players SHOULD soft-correct it instead of resynchronizing in one shot.
 
-### <a id="sync-accuracy"></a>14.2. Sync accuracy
+### <a id="sync-accuracy"></a><a id="section-14.2"></a>14.2. Sync accuracy
 
 Sync accuracy is measured at the audio output, against what the time filter predicts the local time should be (not against the true server clock). Use of the [time filter](#clock-synchronization) is required to meet these minimum standards. The error is the absolute difference between when a sample actually plays in the client's local clock and the local time the time filter predicts for that sample's server timestamp, minus the configured [`output_delay_ms`](#client--server-clientstate-player-object).
 
@@ -1519,11 +1519,11 @@ Each client is responsible for maintaining its own synchronization with the serv
 - Clients subtract their [`output_delay_ms`](#client--server-clientstate-player-object) from server timestamps before scheduling playback.
 - Audio chunks may arrive with timestamps in the past due to network delays or buffering; clients SHOULD drop these late chunks to maintain sync.
 
-### <a id="startup-behavior"></a>14.3. Startup behavior
+### <a id="startup-behavior"></a><a id="section-14.3"></a>14.3. Startup behavior
 
 - **No startup warble:** During startup, the client MUST NOT produce audible pitch modulation, warble, or other transient artifacts in the audio output.
 
-### <a id="server-audio-send-constraints"></a>14.4. Server audio send constraints
+### <a id="server-audio-send-constraints"></a><a id="section-14.4"></a>14.4. Server audio send constraints
 
 [`required_lead_time_ms`](#client--server-clientstate-player-object) and [`min_buffer_ms`](#client--server-clientstate-player-object) are reported via [`client/state`](#client--server-clientstate-player-object). Players SHOULD report the lowest values that reliably prevent buffer underruns and start-of-stream truncation under expected conditions, to ensure the lowest possible latency for real-time applications. Players SHOULD factor expected network delay/jitter (small on LAN/Wi-Fi, larger for remote or high-latency clients) into both values, and MUST NOT include `output_delay_ms` in either; the server applies `output_delay_ms` separately when calculating send-ahead.
 
@@ -1540,19 +1540,19 @@ Each client is responsible for maintaining its own synchronization with the serv
 - Servers MUST NOT send audio that would exceed `buffer_capacity` under the accounting rules below.
 - Servers MAY rate-limit, debounce, or coalesce a player's timing updates to prevent disruption from frequent or small changes.
 
-### <a id="player-buffer-accounting"></a>14.5. Player buffer accounting
+### <a id="player-buffer-accounting"></a><a id="section-14.5"></a>14.5. Player buffer accounting
 
 Count only each audio chunk's 13-byte header and encoded payload. The server MUST NOT start sending a chunk if its full size plus the current count would exceed `buffer_capacity`. Count each chunk in full while transmission is unfinished or its completion time is in the future on the server's clock, regardless of decoding, partial playback, or discarded audio.
 
 To calculate completion time, convert the latest `output_delay_ms` received in `client/state` to microseconds and subtract it from the timestamp plus duration. Calculate duration in microseconds from decoded samples per channel and the sample rate under which the chunk was sent. The count starts empty. Sending a player `stream/clear` without `from_timestamp` or a `stream/end` resets it, removing previously sent chunks. A `stream/clear` with `from_timestamp` removes only the chunks it discards. A delay update recalculates completion times for all chunks sent since the last reset, including previously excluded chunks. An in-place `stream/start` does not reset the count or change earlier chunks' durations.
 
-### <a id="suggested-correction-strategy"></a>14.6. Suggested correction strategy
+### <a id="suggested-correction-strategy"></a><a id="section-14.6"></a>14.6. Suggested correction strategy
 
 This is one valid correction strategy for clients with the `player` role: discrete sample deletion and insertion. It is an example, not a requirement, and is intended for sample rates of 44.1 kHz and above. New implementers can use it as a starting point, especially where CPU or memory is limited: it needs no interpolation and leaves the audio bit-exact except at the moments it corrects.
 
 Other strategies are allowed and encouraged as long as they meet the rules in this section. For example, asynchronous sample-rate conversion (ASRC) continuously resamples the stream to track the clock, trading CPU/DSP load for lower steady-state distortion than discrete frame drops.
 
-#### <a id="sample-deletion-and-insertion"></a>14.6.1. Sample deletion and insertion
+#### <a id="sample-deletion-and-insertion"></a><a id="section-14.6.1"></a>14.6.1. Sample deletion and insertion
 
 The player renders decoded frames at their server timestamps translated to local time by the [time filter](#clock-synchronization), and corrects accumulated drift by occasionally deleting or duplicating whole frames. At realistic clock drift these corrections are small and infrequent (a few per second) and individually inaudible. A **frame** is one sample across all channels (e.g., one stereo pair).
 
@@ -1568,7 +1568,7 @@ The player renders decoded frames at their server timestamps translated to local
 
 **Large errors and startup:** When the error is too large for soft correction to bring back within ±1 ms in 10 seconds, or on a new connection, [`stream/start`](#server--client-streamstart), [`stream/clear`](#server--client-streamclear) without `from_timestamp`, or recovery from underrun, snap to the correct position in one shot instead of soft-correcting: if playback is late, drop a leading prefix equal to the excess; if early, insert silence of the equivalent duration.
 
-## <a id="source-messages"></a>15. Source messages
+## <a id="source-messages"></a><a id="section-15"></a>15. Source messages
 This section describes messages specific to clients with the `source` role, which capture audio from a local input (e.g., AUX/line-in, turntable preamp, Bluetooth receiver, or microphone) and stream it to the server. Unlike other roles, a source sends audio to the server; the server remains the single place that resamples, transcodes, mixes, buffers, and distributes audio to output players. Sources stay simple: they capture and encode audio, report whether they have input audio to offer, and stream timestamped audio chunks.
 
 A device MAY implement both the `source` and `player` roles (e.g., a speaker with a local AUX input forwarded into Sendspin). Such a device MUST NOT play its captured input locally. Like every player, it outputs only the stream the server distributes, so its output stays in sync with the rest of the group.
@@ -1579,7 +1579,7 @@ A source client uses the same [clock synchronization](#clock-synchronization) me
 
 **Unpaired access:** As `source@v1` exposes the server's audio stack to arbitrary input, activating it for an unauthenticated device requires explicit [approval](#unpaired-access). Approval implied by other use of the device, such as starting playback on it, does not extend to `source@v1`: the server leaves the role out of [`active_roles`](#server--client-serveractivate) until explicit approval. Clients with a privacy-sensitive input such as a microphone SHOULD ship with unpaired access disabled: the captured audio would otherwise be accessible to anyone on the network.
 
-### <a id="server--client-serverhello-sourcev1-support-object"></a>15.1. Server → Client: `server/hello` source@v1 support object
+### <a id="server--client-serverhello-sourcev1-support-object"></a><a id="section-15.1"></a>15.1. Server → Client: `server/hello` source@v1 support object
 
 The `source@v1_support` object in [`server/hello`](#server--client-serverhello) has this structure:
 
@@ -1596,7 +1596,7 @@ A source announces its input format in [`client-stream/start`](#client--server-c
 
 While the `source` role is active, a server that does not accept an announced format, including one announced to replace the format of an open input stream, MUST send `command: 'stop'` with `unsupported_format: true`. A source that receives this `'stop'` MUST announce a format within this set in later `client-stream/start` messages, or decline the start if it cannot produce one. A server that still wants the input stream SHOULD send `command: 'start'` again once it receives the `client-stream/end` that follows this `'stop'`, and SHOULD NOT do so after a second such `'stop'`.
 
-### <a id="client--server-clientstate-source-object"></a>15.2. Client → Server: `client/state` source object
+### <a id="client--server-clientstate-source-object"></a><a id="section-15.2"></a>15.2. Client → Server: `client/state` source object
 
 The `source` object in [`client/state`](#client--server-clientstate) has this structure:
 
@@ -1605,7 +1605,7 @@ The `source` object in [`client/state`](#client--server-clientstate) has this st
   - `supported_commands?`: string[] - commands the source accepts besides `'start'` and `'stop'`, subset of: `'set_name'`, absent when it accepts none. Servers MUST ignore entries they do not recognize
   - `name?`: string - name of the input, such as "Record player", [plain text](#definitions), absent when the input has no name. MUST be at most 64 bytes in UTF-8
 
-### <a id="server--client-servercommand-source-object"></a>15.3. Server → Client: `server/command` source object
+### <a id="server--client-servercommand-source-object"></a><a id="section-15.3"></a>15.3. Server → Client: `server/command` source object
 
 The `source` object in [`server/command`](#server--client-servercommand) has this structure:
 
@@ -1614,7 +1614,7 @@ The `source` object in [`server/command`](#server--client-servercommand) has thi
   - `unsupported_format?`: boolean - true if the server does not accept the announced format, only if `command` is `'stop'`
   - `name?`: string - new name of the input, [plain text](#definitions), required if `command` is `'set_name'`, absent otherwise. MUST be at most 64 bytes in UTF-8. An empty string removes the name
 
-#### <a id="source-command-semantics"></a>15.3.1. Source command semantics
+#### <a id="source-command-semantics"></a><a id="section-15.3.1"></a>15.3.1. Source command semantics
 
 - `command` controls whether this source streams to the server:
   - `'start'` - the server requests the source to open an input stream. The command authorizes at most one opening. The client SHOULD promptly send `client-stream/start` and then send source audio chunks, or decline the start.
@@ -1630,7 +1630,7 @@ A client MUST ignore `'start'` received while it is unavailable or while `'playb
 
 **Input name:** `'set_name'` names the input, apart from the [`name`](#client--server-clienthello) of the client: a speaker called "Living Room" can have an input called "Record player". The client MUST persist the name across reboots and server reconnections and report it in `name` on each of its connections. A server SHOULD send `'set_name'` only when its operator changes the input name. A client that holds a [pairing record](#pairing-records) MUST NOT list `'set_name'` on an [unpaired session](#definitions), as for the client's [`'set_name'`](#server--client-servercommand). `'set_name'` does not start or stop the input stream. A source whose input is fixed, such as an optical input, MAY report a `name` without listing `'set_name'`.
 
-#### <a id="default-streaming-behavior"></a>15.3.2. Default streaming behavior
+#### <a id="default-streaming-behavior"></a><a id="section-15.3.2"></a>15.3.2. Default streaming behavior
 
 The default after the handshake is `'stop'`: a source MUST NOT stream until it receives `command: 'start'` from the server. The server is the only party that initiates streaming. A `client-stream/start` that opens an input stream without a corresponding server `'start'` is a protocol error: the server MUST close the connection.
 
@@ -1644,7 +1644,7 @@ When the client receives a [`server/activate`](#server--client-serveractivate) r
 
 A source that becomes unavailable MUST clear any pending start authorization. If its input stream is open, it MUST stop sending source audio chunks and send `client-stream/end` before reporting [`available: false`](#external-source-handling) in `client/state`. The server treats the transition as an implicit `'stop'`.
 
-### <a id="client--server-client-streamstart-source-object"></a>15.4. Client → Server: `client-stream/start` source object
+### <a id="client--server-client-streamstart-source-object"></a><a id="section-15.4"></a>15.4. Client → Server: `client-stream/start` source object
 
 Announces the active input stream format and provides any required codec header data.
 
@@ -1680,11 +1680,11 @@ A `client-stream/start` with a `source` object received while an input stream is
 
 `codec_header` uses standard Base64 ([RFC 4648 section 4](https://www.rfc-editor.org/rfc/rfc4648#section-4), padding included).
 
-### <a id="client--server-client-streamend-source"></a>15.5. Client → Server: `client-stream/end` source
+### <a id="client--server-client-streamend-source"></a><a id="section-15.5"></a>15.5. Client → Server: `client-stream/end` source
 
 A [`client-stream/end`](#client--server-client-streamend) that lists `source` or omits `roles` ends the current input stream. After sending one, the client MUST NOT send another `client-stream/start` with a `source` object until it receives a new server `'start'`. Source audio MUST NOT resume before that `client-stream/start`.
 
-### <a id="client--server-source-audio-chunks-binary"></a>15.6. Client → Server: Source audio chunks (binary)
+### <a id="client--server-source-audio-chunks-binary"></a><a id="section-15.6"></a>15.6. Client → Server: Source audio chunks (binary)
 
 Receiving a source audio chunk without an open input stream, or while the latest [`client/state`](#client--server-clientstate) received by the server reports `available: false`, is a protocol error: the server MUST close the connection. The client's stream lifecycle messages, audio chunks, and availability updates are delivered in send order on the same connection, so network delay cannot move earlier chunks past `client-stream/end` or an availability update.
 
@@ -1702,12 +1702,12 @@ A source MUST NOT send a chunk longer than 150 ms, and SHOULD NOT send one short
 
 Source timestamps are derived from the [time filter](#clock-synchronization)'s mapping, which it keeps re-estimating, so they may show discontinuities or drift (e.g., ADC clock variance). Server implementations SHOULD NOT assume perfectly continuous timestamps; the audio sample stream itself SHOULD remain continuous. Servers SHOULD estimate the source's effective sample rate from the delivered sample stream and use timestamps to anchor the stream in time and to detect gaps and discontinuities, not as per-chunk cut points. Servers SHOULD absorb rate deviations by resampling, keeping the correction inaudible.
 
-## <a id="controller-messages"></a>16. Controller messages
+## <a id="controller-messages"></a><a id="section-16"></a>16. Controller messages
 This section describes messages specific to clients with the `controller` role, which enables the client to control the group this client is part of, and switch between groups.
 
 Every client which lists the `controller` role in the `supported_roles` of the `client/hello` message MUST implement all messages in this section.
 
-### <a id="client--server-clientcommand-controller-object"></a>16.1. Client → Server: `client/command` controller object
+### <a id="client--server-clientcommand-controller-object"></a><a id="section-16.1"></a>16.1. Client → Server: `client/command` controller object
 
 Control the group that's playing and switch groups. Only valid from clients whose `controller` role is active.
 
@@ -1720,7 +1720,7 @@ The `controller` object in [`client/command`](#client--server-clientcommand) has
   - `position_ms?`: integer - absolute playback position in milliseconds, range 0 to [`seek_max_ms`](#server--client-serverstate-controller-object), required if `command` is `'seek'`, absent otherwise
   - `offset_ms?`: integer - signed offset in milliseconds from the current position (positive forward, negative backward), required if `command` is `'seek_relative'`, absent otherwise
 
-#### <a id="command-behaviour"></a>16.1.1. Command behaviour
+#### <a id="command-behaviour"></a><a id="section-16.1.1"></a>16.1.1. Command behaviour
 
 - `'play'` - resume playback from current position. If nothing is currently playing, the server SHOULD resume the group's last playing media. The server SHOULD retain this history across server and client reboots
 - `'pause'` - pause playback at current position
@@ -1758,7 +1758,7 @@ This ensures that when setting group volume to 100%, all players will reach 100%
 
 **Setting group mute:** When setting group mute via the `'mute'` command, the server applies the mute state to each player in the group that supports the `'mute'` command. Group volume changes do not affect any player's `muted` state (see the [`player` role](#player-messages)).
 
-#### <a id="switch-command-cycle"></a>16.1.2. Switch command cycle
+#### <a id="switch-command-cycle"></a><a id="section-16.1.2"></a>16.1.2. Switch command cycle
 
 **Previous group priority:** If the client is still in the solo group it was moved to on becoming unavailable (`available: false`) or on sending [`client/leave`](#client--server-clientleave), the `'switch'` command prioritizes rejoining the previous group.
 
@@ -1771,7 +1771,7 @@ For clients **without** the `player` role, the cycle includes:
 1. Multi-client groups that are currently playing
 2. Single-client groups (other players playing alone)
 
-### <a id="server--client-serverstate-controller-object"></a>16.2. Server → Client: `server/state` controller object
+### <a id="server--client-serverstate-controller-object"></a><a id="section-16.2"></a>16.2. Server → Client: `server/state` controller object
 
 The `controller` object in [`server/state`](#server--client-serverstate) has this structure:
 
@@ -1787,10 +1787,10 @@ The `controller` object in [`server/state`](#server--client-serverstate) has thi
 
 **Reading group mute:** Group mute is `true` only when all mute-supporting players in the group are muted. Players without mute support are excluded. If some supporting players are muted and others are not, group mute is `false`. If no player in the group supports `'mute'`, group mute is reported as `false` and `'mute'` is dropped from the controller `supported_commands`. The server recomputes group mute and the controller `supported_commands` the same way when a player's mute support changes.
 
-## <a id="metadata-messages"></a>17. Metadata messages
+## <a id="metadata-messages"></a><a id="section-17"></a>17. Metadata messages
 This section describes messages specific to clients with the `metadata` role, which handle display of track information and playback progress. Metadata clients receive state updates with track details.
 
-### <a id="server--client-serverstate-metadata-object"></a>17.1. Server → Client: `server/state` metadata object
+### <a id="server--client-serverstate-metadata-object"></a><a id="section-17.1"></a>17.1. Server → Client: `server/state` metadata object
 
 The `metadata` object in [`server/state`](#server--client-serverstate) has this structure:
 
@@ -1810,19 +1810,19 @@ The `metadata` object in [`server/state`](#server--client-serverstate) has this 
 
 `title`, `artist`, `album_artist`, and `album` are [plain text](#definitions).
 
-#### <a id="scheduled-metadata-updates"></a>17.1.1. Scheduled metadata updates
+#### <a id="scheduled-metadata-updates"></a><a id="section-17.1.1"></a>17.1.1. Scheduled metadata updates
 
 A `metadata` object whose `timestamp` is in the future is a scheduled update: state that takes effect at that time (for example, the next track's metadata timed to the audible track change).
 
 Clients keep a **current state** plus at most one **pending update**. The current state is the most recently applied `metadata` object and is what the client displays. A message whose `timestamp`, translated to the local clock via the [time filter](#clock-synchronization) (current best estimate, no waiting for convergence), is still in the future becomes the pending update, replacing any held one, and is applied when that moment is reached. A message whose translated timestamp is in the past or present is applied immediately and discards any held pending update. Clients MAY show the pending update early (e.g., a coming-up display for the next track).
 
-##### <a id="server-rules-for-scheduled-metadata"></a>17.1.1.1. Server rules for scheduled metadata
+##### <a id="server-rules-for-scheduled-metadata"></a><a id="section-17.1.1.1"></a>17.1.1.1. Server rules for scheduled metadata
 
 Servers SHOULD NOT send a scheduled update more than 20 seconds before its `timestamp`.
 
 To cancel a scheduled update, resend the current state with a past or present `timestamp`. A new future-timestamped message replaces the scheduled update rather than queueing behind it; to show two updates in sequence, send the second only after the first's timestamp has passed on the server's clock.
 
-#### <a id="calculating-current-track-position"></a>17.1.2. Calculating current track position
+#### <a id="calculating-current-track-position"></a><a id="section-17.1.2"></a>17.1.2. Calculating current track position
 
 Clients can calculate the current track position at any time using the `timestamp` and `progress` values from the current metadata state, never from a pending scheduled update (see [Scheduled metadata updates](#scheduled-metadata-updates)):
 
@@ -1837,12 +1837,12 @@ else:
 
 Obtain `current_time` in server-clock microseconds by inverting the [time filter](#clock-synchronization)'s server-to-local mapping.
 
-## <a id="artwork-messages"></a>18. Artwork messages
+## <a id="artwork-messages"></a><a id="section-18"></a>18. Artwork messages
 This section describes messages specific to clients with the `artwork` role, which handle display of artwork images. Artwork clients receive images in their preferred format and resolution.
 
 **Channels:** Artwork clients can support 1-4 independent channels, allowing them to display multiple related images. For example, a device could display album artwork on one channel while simultaneously showing artist photos or background images on other channels. Each channel operates independently with its own format, resolution, and source type (album or artist artwork).
 
-### <a id="client--server-clientstate-artwork-object"></a>18.1. Client → Server: `client/state` artwork object
+### <a id="client--server-clientstate-artwork-object"></a><a id="section-18.1"></a>18.1. Client → Server: `client/state` artwork object
 
 The `artwork` object in [`client/state`](#client--server-clientstate) has this structure:
 
@@ -1867,7 +1867,7 @@ When a channel's stream configuration changes while an `artwork` stream is activ
 
 **None source:** If a channel has `source` set to `'none'`, the server will not send any artwork data for that channel. This allows clients to disable and enable specific channels on the fly without needing to re-establish the WebSocket connection (useful for dynamic display layouts).
 
-### <a id="server--client-streamstart-artwork-object"></a>18.2. Server → Client: `stream/start` artwork object
+### <a id="server--client-streamstart-artwork-object"></a><a id="section-18.2"></a>18.2. Server → Client: `stream/start` artwork object
 
 The `artwork` object in [`stream/start`](#server--client-streamstart) has this structure:
 
@@ -1884,7 +1884,7 @@ Each channel's configuration MUST match the channel's current [`client/state`](#
 
 **Late join:** After an artwork `stream/start` (initial or after a reconnection), the server SHOULD promptly send the current image for each channel whose `source` is not `'none'`, so a client joining mid-track does not stay blank until the next track change. If an image is also scheduled ahead for the channel, the server sends the current image first, then re-sends the scheduled one (in the other order, the current image would discard the schedule).
 
-### <a id="server--client-artwork-binary"></a>18.3. Server → Client: Artwork (binary)
+### <a id="server--client-artwork-binary"></a><a id="section-18.3"></a>18.3. Server → Client: Artwork (binary)
 
 Servers MUST NOT send artwork messages outside an active artwork stream.
 
@@ -1926,13 +1926,13 @@ The timestamp indicates when this artwork should be displayed. Per channel, clie
 
 **Malformed sequences within an active artwork stream** also require the client to close the connection: an announce received while a transfer is in flight, a part received with no transfer in flight or on a channel other than the in-flight transfer's, and a part whose `data` would extend past `total_size`.
 
-#### <a id="server-rules-for-scheduled-artwork"></a>18.3.1. Server rules for scheduled artwork
+#### <a id="server-rules-for-scheduled-artwork"></a><a id="section-18.3.1"></a>18.3.1. Server rules for scheduled artwork
 
 Servers SHOULD NOT send a scheduled image announce message more than 20 seconds before its timestamp.
 
 To cancel a scheduled image, send a cancel message. A new future-timestamped image replaces the scheduled image rather than queueing behind it; to show two images in sequence, send the second only after the first's timestamp has passed on the server's clock.
 
-## <a id="visualizer-messages"></a>19. Visualizer messages
+## <a id="visualizer-messages"></a><a id="section-19"></a>19. Visualizer messages
 This section describes messages specific to clients with the `visualizer` role, which create visual representations of the audio being played. Visualizer clients receive audio analysis data computed from the audio currently playing in the group.
 
 Each visualizer binary message carries exactly one frame. The server emits messages in non-decreasing timestamp order so clients can process them in arrival order. Types the server cannot stream are silently omitted from the set echoed in [`stream/start`](#server--client-streamstart-visualizer-object). `'beat'` and `'peak'` are event-driven; all other types are periodic. `rate_max` applies only to periodic types.
@@ -1941,7 +1941,7 @@ Timestamps MAY decrease only after [`stream/clear`](#server--client-streamclear-
 
 **`'beat'` vs `'peak'`:** `'beat'` is a musical pulse derived from tempo/beat tracking, landing on the rhythmic grid with downbeats marking bar starts. Accurate beat detection often relies on offline analysis (e.g., neural beat trackers); servers without such analysis omit the type. `'peak'` is an energy onset detected live from the audio stream and fires on any transient (drum hits, cymbal crashes, attacks), independent of the rhythmic grid. A `'beat'` and a `'peak'` can fire on the same hit, or a `'peak'` can fire mid-bar with no `'beat'`.
 
-### <a id="client--server-clienthello-visualizerv1-support-object"></a>19.1. Client → Server: `client/hello` visualizer@v1 support object
+### <a id="client--server-clienthello-visualizerv1-support-object"></a><a id="section-19.1"></a>19.1. Client → Server: `client/hello` visualizer@v1 support object
 
 The `visualizer@v1_support` object in [`client/hello`](#client--server-clienthello) has this structure:
 
@@ -1952,7 +1952,7 @@ The server MUST NOT send a message if its size plus the total size of previously
 
 The requested data types, frame-rate cap, and spectrum configuration are dynamic and reported in the [`client/state`](#client--server-clientstate-visualizer-object) visualizer object.
 
-### <a id="client--server-clientstate-visualizer-object"></a>19.2. Client → Server: `client/state` visualizer object
+### <a id="client--server-clientstate-visualizer-object"></a><a id="section-19.2"></a>19.2. Client → Server: `client/state` visualizer object
 
 The `visualizer` object in [`client/state`](#client--server-clientstate) has this structure:
 
@@ -1969,7 +1969,7 @@ When this configuration changes while a `visualizer` stream is active, the serve
 
 A `visualizer` object whose `types` include `'spectrum'` without a `spectrum` object is a protocol error: the server MUST close the connection.
 
-### <a id="server--client-streamstart-visualizer-object"></a>19.3. Server → Client: `stream/start` visualizer object
+### <a id="server--client-streamstart-visualizer-object"></a><a id="section-19.3"></a>19.3. Server → Client: `stream/start` visualizer object
 
 The `visualizer` object in [`stream/start`](#server--client-streamstart) has this structure:
 
@@ -1985,13 +1985,13 @@ The `visualizer` object in [`stream/start`](#server--client-streamstart) has thi
 
 When the `visualizer` object updates an active stream, frames sent before this message use the previous configuration and frames sent after it use the new configuration. Clients MUST keep buffered frames and interpret each frame under the configuration in effect when it was received.
 
-### <a id="server--client-streamclear-visualizer"></a>19.4. Server → Client: `stream/clear` visualizer
+### <a id="server--client-streamclear-visualizer"></a><a id="section-19.4"></a>19.4. Server → Client: `stream/clear` visualizer
 
 When [`stream/clear`](#server--client-streamclear) includes the `visualizer` role, clients MUST clear all buffered visualization data and continue with data received after this message.
 
 When the message carries `from_timestamp`, clients MUST instead discard only the buffered messages whose timestamp is at or after `from_timestamp`, keep the earlier ones, and continue with data received after this message. Discarded messages count as never sent. Until the next `stream/clear`, messages sent after it MUST NOT have a timestamp earlier than `from_timestamp`.
 
-### <a id="server--client-visualization-data-binary"></a>19.5. Server → Client: Visualization data (binary)
+### <a id="server--client-visualization-data-binary"></a><a id="section-19.5"></a>19.5. Server → Client: Visualization data (binary)
 
 Servers MUST NOT send visualization messages outside an active visualizer stream.
 
@@ -2011,41 +2011,41 @@ Data whose timestamp is already in the past on arrival is dropped; stale visuali
 
 Message types `21`, `22`, and `23` are reserved for future visualizer types within the role's 16-23 allocation and MUST NOT be used by implementations.
 
-#### <a id="loudness--message-type-16"></a>19.5.1. `loudness` — message type `16`
+#### <a id="loudness--message-type-16"></a><a id="section-19.5.1"></a>19.5.1. `loudness` — message type `16`
 
 - 2 bytes: `uint16` value
 
 Overall A-weighted loudness in dB (see scaling above).
 
-#### <a id="beat--message-type-17"></a>19.5.2. `beat` — message type `17`
+#### <a id="beat--message-type-17"></a><a id="section-19.5.2"></a>19.5.2. `beat` — message type `17`
 
 - 1 byte: `uint8` flags. Bit 0 = downbeat (bar start). Bits 1-7 reserved, MUST be set to zero by the server, ignored by the client
 
 Musical beat event. Bit 0 is only meaningful when [`stream/start`](#server--client-streamstart-visualizer-object) sets `tracks_downbeats: true`; otherwise it is always 0.
 
-#### <a id="f_peak--message-type-18"></a>19.5.3. `f_peak` — message type `18`
+#### <a id="f_peak--message-type-18"></a><a id="section-19.5.3"></a>19.5.3. `f_peak` — message type `18`
 
 - 2 bytes: `uint16` freq - dominant frequency in Hz (0 = no peak detected, amp MUST also be 0)
 - 2 bytes: `uint16` amp - amplitude (see scaling above)
 
 Tracks the dominant FFT bin, which is not always the fundamental: strong harmonics can dominate, so do not treat `'f_peak'` as the musical note being played.
 
-#### <a id="spectrum--message-type-19"></a>19.5.4. `spectrum` — message type `19`
+#### <a id="spectrum--message-type-19"></a><a id="section-19.5.4"></a>19.5.4. `spectrum` — message type `19`
 
 - 2*n bytes: `uint16[n]` bins from low to high frequency. `n` = `n_disp_bins` in [`stream/start`](#server--client-streamstart-visualizer-object)
 
 Magnitude per display bin (see scaling above). Servers MAY impose an implementation-defined upper bound on `n_disp_bins` to keep per-frame size sensible.
 
-#### <a id="peak--message-type-20"></a>19.5.5. `peak` — message type `20`
+#### <a id="peak--message-type-20"></a><a id="section-19.5.5"></a>19.5.5. `peak` — message type `20`
 
 - 1 byte: `uint8` strength
 
 Energy onset event. Fires on any transient (drum hits, cymbal crashes, attacks), independent of musical timing. `strength` 0-255 lets clients scale flash intensity.
 
-## <a id="color-messages"></a>20. Color messages
+## <a id="color-messages"></a><a id="section-20"></a>20. Color messages
 This section describes messages specific to clients with the `color` role, which receive colors derived from the current audio. Colors may be extracted from album artwork, provided by the music source, or manually programmed by the server.
 
-### <a id="server--client-serverstate-color-object"></a>20.1. Server → Client: `server/state` color object
+### <a id="server--client-serverstate-color-object"></a><a id="section-20.1"></a>20.1. Server → Client: `server/state` color object
 
 The `color` object in [`server/state`](#server--client-serverstate) has this structure:
 
@@ -2058,13 +2058,13 @@ The `color` object in [`server/state`](#server--client-serverstate) has this str
   - `on_dark?`: integer[] - a light color suitable for use on dark backgrounds, as `[R, G, B]` with values in the range 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with `background_dark` (if also present) and with black text, so it can also serve as an alternative light background
   - `on_light?`: integer[] - a dark color suitable for use on light backgrounds, as `[R, G, B]` with values in the range 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with `background_light` (if also present) and with white text, so it can also serve as an alternative dark background
 
-#### <a id="scheduled-color-updates"></a>20.1.1. Scheduled color updates
+#### <a id="scheduled-color-updates"></a><a id="section-20.1.1"></a>20.1.1. Scheduled color updates
 
 A `color` object whose `timestamp` is in the future is a scheduled update: state that takes effect at that time (for example, the next track's colors timed to the audible track change).
 
 Clients keep a **current state** plus at most one **pending update**. The current state is the most recently applied `color` object and is what the client renders from. A message whose `timestamp`, translated to the local clock via the [time filter](#clock-synchronization) (current best estimate, no waiting for convergence), is still in the future becomes the pending update, replacing any held one, and is applied when that moment is reached. A message whose translated timestamp is in the past or present is applied immediately and discards any held pending update. Clients MAY ease into the pending update around its timestamp (e.g., a color blend).
 
-##### <a id="server-rules-for-scheduled-colors"></a>20.1.1.1. Server rules for scheduled colors
+##### <a id="server-rules-for-scheduled-colors"></a><a id="section-20.1.1.1"></a>20.1.1.1. Server rules for scheduled colors
 
 Servers SHOULD NOT send a scheduled update more than 20 seconds before its `timestamp`.
 

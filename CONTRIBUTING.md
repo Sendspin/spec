@@ -31,11 +31,12 @@ Section numbers are added at build time: `##` headings are numbered 1, 2, 3, a
 numbers. An `<!-- unnumbered -->` line, alone on its line right before a
 heading, leaves that heading and its subsections unnumbered.
 
-Each numbered heading keeps the anchor of its unnumbered text, such as
-`#encryption`, and that anchor survives renumbering. GitHub also gives the
-heading an anchor from its numbered text, such as `#7-encryption`, which changes
-when sections are renumbered. Link with the unnumbered anchor, and cite a
-section number together with the spec version it comes from.
+Each numbered heading has two anchors. The anchor of its unnumbered text, such
+as `#encryption`, survives renumbering, and links in the source files use it.
+The section-number anchor, such as `#section-7`, cites a section by number and
+moves when sections are renumbered, so cite it together with the spec version
+it comes from. GitHub also adds an anchor from the numbered text, such as
+`#7-encryption`; don't link with it.
 
 ## Editorial rules
 
@@ -83,6 +84,8 @@ python3 tools/build-readme.py --check   # verify README.md is in sync (used by C
 ```
 
 The build fails if two headings would produce the same page anchor,
-if a link points at an anchor with no matching heading, if a heading
-skips a level (a `####` directly under a `##`), or if an `<!-- unnumbered -->`
-line is not alone on its line or not directly followed by a heading.
+if a heading's anchor matches a section-number anchor (a heading titled
+"Section 7"), if a link points at an anchor with no matching heading, if a
+heading skips a level (a `####` directly under a `##`), or if an
+`<!-- unnumbered -->` line is not alone on its line or not directly followed
+by a heading.

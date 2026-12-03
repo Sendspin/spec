@@ -14,7 +14,8 @@ verbatim, which is how the generated-file banner reaches the top of README.md.
 Headings below the page title are numbered at build time: `##` headings are
 numbered 1, 2, 3, a `###` under section 1 is 1.1, and so on. Source headings carry no
 numbers. A numbered heading keeps the anchor of its unnumbered text through an
-explicit `<a id>`, so links stay valid when sections are renumbered. An
+explicit `<a id>`, so links stay valid when sections are renumbered, and gets a
+`section-<number>` anchor (`section-10.2`) for citing a section by number. An
 `<!-- unnumbered -->` line right before a heading leaves that heading and its
 subsections unnumbered; it must sit alone on its line, and only blank lines may
 come between it and the heading.
@@ -30,7 +31,8 @@ TEMPLATE = "template.md"
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 INCLUDE_RE = re.compile(r"include:\s*(\S+)\s*$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
-FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+# A backtick fence has no other backtick on its line; ```x``` is inline code.
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})(.*)$")
 
 # Stands in for an `<!-- unnumbered -->` directive between comment stripping
 # and numbering. NUL cannot occur in the Markdown sources.
@@ -51,15 +53,16 @@ def number_headings(pieces):
     """Number the headings of the rendered pieces in page order.
 
     `pieces` is a list of (path, text). Returns the pieces with numbered
-    headings, and per piece the anchors of its headings in order. The page
-    title (`#`) is not numbered; `##` is the first level. Each numbered heading
-    gets an `<a id>` holding the slug of its unnumbered text, which is the
-    anchor links use.
+    headings, per piece the anchors of its headings in order, and the set of
+    `section-<number>` anchors. The page title (`#`) is not numbered; `##` is
+    the first level. Each numbered heading gets an `<a id>` holding the slug of
+    its unnumbered text, which is the anchor links use, and an `<a id>` holding
+    its section number.
     """
     counters = []  # counters[i] is the current number at level i + 2
     unnumbered_below = None  # level of the unnumbered heading in force
     pending_unnumbered = False
-    out, anchors = [], []
+    out, anchors, section_ids = [], [], set()
     for path, text in pieces:
         where = " in " + path if path else " in " + TEMPLATE
         lines, piece_anchors, fence = [], [], None  # fence: (char, length)
@@ -116,15 +119,20 @@ def number_headings(pieces):
             if len(counters) < depth:
                 counters.append(0)
             counters[-1] += 1
-            number = ".".join(str(n) for n in counters) + "."
-            lines.append('%s <a id="%s"></a>%s %s' % (hashes, anchor, number, title))
+            number = ".".join(str(n) for n in counters)
+            section_id = "section-" + number
+            section_ids.add(section_id)
+            lines.append(
+                '%s <a id="%s"></a><a id="%s"></a>%s. %s'
+                % (hashes, anchor, section_id, number, title)
+            )
         if pending_unnumbered and path:
             raise BuildError("<!-- unnumbered --> is not followed by a heading" + where)
         out.append((path, "\n".join(lines).strip("\n")))
         anchors.append(piece_anchors)
     if pending_unnumbered:
         raise BuildError("<!-- unnumbered --> is not followed by a heading")
-    return out, anchors
+    return out, anchors, section_ids
 
 
 def _fs_read(rel):
@@ -211,7 +219,7 @@ def generate(reader=_fs_read):
             rendered.append(("", val.strip("\n")))
         else:
             rendered.append((val, strip_comments(reader(val), val).strip("\n")))
-    rendered, piece_anchors = number_headings(rendered)
+    rendered, piece_anchors, section_ids = number_headings(rendered)
 
     # Every heading's page anchor. Two headings sharing a slug would give GitHub
     # ambiguous anchors, so require them disambiguated at the source instead.
@@ -225,6 +233,14 @@ def generate(reader=_fs_read):
         raise BuildError(
             "Duplicate heading anchors (disambiguate in the source): "
             + ", ".join(sorted(set(dupes)))
+        )
+    # Section-number anchors are not link targets in the sources (a number moves
+    # when sections are renumbered), but must not shadow a heading anchor.
+    clashes = anchors & section_ids
+    if clashes:
+        raise BuildError(
+            "Heading anchors clash with section-number anchors: "
+            + ", ".join(sorted(clashes))
         )
 
     # repo-relative path -> top-heading slug, for resolving anchorless file links
