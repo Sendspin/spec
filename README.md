@@ -633,7 +633,7 @@ A `client/hello` MUST NOT nest deeper than 10 levels, where the root object is l
 Declares the server's current purpose on this connection. Sent as an encrypted message (binary message, message type `0`). MAY be re-sent to change the activity set, active roles, or pairing parameters, subject to the activation and pairing rules.
 
 - `activities`: ('playback' | 'pairing')[] - the set of currently-active purposes on this connection. MAY be empty. Members are unordered and unique
-- `active_roles?`: string[] - versioned roles that are active for this client (e.g., `player@v1`, `controller@v1`). Required on the first `server/activate`; persists across subsequent `server/activate` messages that omit it. MUST be empty on connections not capable of playback (see below). A client treats a first `server/activate` that omits it as carrying an empty `active_roles`
+- `active_roles?`: string[] - versioned roles that are active for this client (e.g., `player@v1`, `controller@v1`), required on the first `server/activate`. Persists across subsequent `server/activate` messages that omit it. MUST be empty on connections not capable of playback (see below). A client treats a first `server/activate` that omits it as carrying an empty `active_roles`
 - `pairing?`: object - parameters of the pairing attempt this activation admits, required if `'pairing'` is in `activities`, absent otherwise. A client ignores this field when `activities` does not include `'pairing'`
   - `method`: 'dynamic_pairing_code' | 'pairing_psk' | 'static_pairing_code' - pairing method the server picked, drawn from the client's `supported_pair_methods`
   - `format?`: 'digits' | 'qr_code' - the dynamic [emission format](#dynamic-pairing-code-flow), drawn from the client's `dynamic_pairing_code` descriptor, required if `method` is `'dynamic_pairing_code'`, absent otherwise. The server selects `'qr_code'` only when its operator interface can scan a QR code
@@ -1380,20 +1380,20 @@ State updates MUST be sent whenever a field in the `player` state object changes
 The `player` object in [`client/state`](#client--server-clientstate) has this structure:
 
 - `player`: object
-  - `volume?`: integer - range 0-100, MUST be included if `'volume'` is in `supported_commands`
-  - `muted?`: boolean - mute state, MUST be included if `'mute'` is in `supported_commands`
+  - `volume?`: integer - range 0-100, required if `'volume'` is in `supported_commands`
+  - `muted?`: boolean - mute state, required if `'mute'` is in `supported_commands`
   - `output_delay_ms`: integer - output delay in milliseconds, range 0-5000
   - `required_lead_time_ms`: integer - minimum startup lead time in milliseconds (e.g., codec init, decode warmup, audio backend buffering, DAC latency), non-negative. Measured from the server transmit time of the start/restart trigger (the `server_transmitted` field in [`stream/start`](#server--client-streamstart) or [`stream/clear`](#server--client-streamclear)) to the playback timestamp of the first audio chunk that can be played in full. The server treats this as a hint and MAY give less lead, except for a `stream/clear` with `from_timestamp` (see [Server audio send constraints](#server-audio-send-constraints))
   - `min_buffer_ms`: integer - requested minimum ongoing buffer duration in milliseconds, range 0-5000, during playback (primarily for live streams), used to absorb network jitter and ongoing decode/playback timing variance. See [Measuring timing parameters](#client--server-clientstate-player-object)
   - `supported_commands`: string[] - subset of: `'volume'`, `'mute'`, `'set_output_delay'`, `'set_multichannel_group'`, empty when the player accepts no commands
-  - `format?`: object - the format the player currently prefers, which MUST be one of the entries in [`supported_formats`](#client--server-clienthello-playerv1-support-object). Absent means no overridden preference. See [format-selection rules](#client--server-clienthello-playerv1-support-object)
+  - `format?`: object - the format the player currently prefers, which MUST be one of the entries in [`supported_formats`](#client--server-clienthello-playerv1-support-object), absent when it has no overridden preference. See [format-selection rules](#client--server-clienthello-playerv1-support-object)
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST treat a `format` whose `codec` they do not recognize as absent
     - `channels`: integer - number of channels (e.g., 1 = mono, 2 = stereo)
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100, 48000)
     - `bit_depth`: integer - bit depth (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, ignored for `'opus'`
   - `multichannel_group?`: object - the [multichannel group](#multichannel-groups) this player is a member of, absent when it is a member of none
     - `id`: string - identifier of the multichannel group: 32 bytes, base64url-encoded without padding (43 characters). Whoever forms the multichannel group, a server or the device itself, MUST draw them from a [CSPRNG](#definitions). A value that is not 43 base64url characters is a protocol error: the receiver MUST close the connection
-    - `name?`: string - friendly name of the multichannel group, [plain text](#definitions). MUST be at most 64 bytes in UTF-8, absent when the multichannel group has no name
+    - `name?`: string - friendly name of the multichannel group, [plain text](#definitions), absent when the multichannel group has no name. MUST be at most 64 bytes in UTF-8
     - `speakers`: object[] - the speakers this player drives in the multichannel group, 1-8 entries, in the order of the channels in its stream
       - `channel`: string - the [channel](#multichannel-groups) the speaker plays. MUST be at most 32 bytes in UTF-8
 
@@ -1602,8 +1602,8 @@ The `source` object in [`client/state`](#client--server-clientstate) has this st
 
 - `source`: object
   - `signal`: 'present' | 'absent' - whether the source currently has input audio to offer
-  - `supported_commands?`: string[] - commands the source accepts besides `'start'` and `'stop'`, subset of: `'set_name'`. Absent when it accepts none. Servers MUST ignore entries they do not recognize
-  - `name?`: string - name of the input, such as "Record player", [plain text](#definitions). MUST be at most 64 bytes in UTF-8. Absent while the input has no name
+  - `supported_commands?`: string[] - commands the source accepts besides `'start'` and `'stop'`, subset of: `'set_name'`, absent when it accepts none. Servers MUST ignore entries they do not recognize
+  - `name?`: string - name of the input, such as "Record player", [plain text](#definitions), absent when the input has no name. MUST be at most 64 bytes in UTF-8
 
 ### Server → Client: `server/command` source object
 
@@ -1781,7 +1781,7 @@ The `controller` object in [`server/state`](#server--client-serverstate) has thi
   - `muted`: boolean - mute state of the whole group
   - `repeat`: 'off' | 'one' | 'all' - repeat mode: `'off'` = no repeat, `'one'` = repeat current track, `'all'` = repeat all tracks (in the queue, playlist, etc.)
   - `shuffle`: boolean - shuffle mode enabled/disabled
-  - `seek_max_ms?`: integer - maximum absolute position in milliseconds a `'seek'` may target (e.g., the end of the current track). The server MUST include this when `'seek'` is in `supported_commands`, and MUST omit `'seek'` when the seekable range is unknown (e.g., live streams); `'seek_relative'` MAY still be offered
+  - `seek_max_ms?`: integer - maximum absolute position in milliseconds a `'seek'` may target (e.g., the end of the current track), required if `'seek'` is in `supported_commands`. The server MUST omit `'seek'` when the seekable range is unknown (e.g., live streams); `'seek_relative'` MAY still be offered
 
 **Reading group volume:** Reported group volume is the average of the volumes of players in the group that support the `'volume'` command, rounded to an integer. Players without volume support are excluded from the calculation. If no player in the group supports `'volume'`, group volume is reported as 100 and `'volume'` is dropped from the controller `supported_commands`. A player MAY change its [`supported_commands`](#client--server-clientstate-player-object) mid-session, so the server recomputes both the group volume and the controller `supported_commands` whenever a player's volume support changes.
 
@@ -1802,7 +1802,7 @@ The `metadata` object in [`server/state`](#server--client-serverstate) has this 
   - `album?`: string - name of the album or release that this track belongs to. MUST be at most 255 bytes in UTF-8
   - `artwork_url?`: string - URL to artwork image. Useful for clients that want to forward metadata to external systems or for powerful clients that can fetch and process images themselves. MUST be at most 2048 bytes in UTF-8
   - `year?`: integer - release year (e.g., 2024)
-  - `track?`: integer - track number on the album, at least 1, absent if unknown or not applicable
+  - `track?`: integer - track number on the album, at least 1, absent when unknown or not applicable
   - `progress?`: object - playback progress information. Omitting it clears the client's position, so include it in every `metadata` state that has a position to report. The server MUST send a new `metadata` state whenever playback state changes (play, pause, resume, seek, playback speed change), unless the change was already conveyed by a scheduled update
     - `track_progress`: integer - playback position in milliseconds since start of track, measured at `timestamp`
     - `track_duration`: integer - total track length in milliseconds, 0 for unlimited/unknown duration (e.g., live radio streams)
