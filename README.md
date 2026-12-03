@@ -206,7 +206,7 @@ The client applies an activation that conflicts with no connection or wins again
 
 A provisional connection that has not sent `server/activate` within 30 seconds is dropped. Clients MAY cap how many provisional connections they hold at once, rejecting further incoming connections as if they were lower priority.
 
-A displaced connection receives [`client/goodbye`](#client--server-clientgoodbye) reason `'another_server'` (or [`pair/abort`](#client--server-pairabort) reason `concurrent_attempt` if it is a pairing handshake). A rejected connection, provisional or admitted, receives [`client/goodbye`](#client--server-clientgoodbye) reason `'concurrent_attempt'` (or [`pair/abort`](#client--server-pairabort) reason `concurrent_attempt` if the rejected activation declares `'pairing'`). The client then closes the connection.
+A displaced connection receives [`client/goodbye`](#client--server-clientgoodbye) reason `'another_server'` (or [`pair/abort`](#client--server-pairabort) reason `'concurrent_attempt'` if it is a pairing handshake). A rejected connection, provisional or admitted, receives [`client/goodbye`](#client--server-clientgoodbye) reason `'concurrent_attempt'` (or [`pair/abort`](#client--server-pairabort) reason `'concurrent_attempt'` if the rejected activation declares `'pairing'`). The client then closes the connection.
 
 A server that already holds a connection to a client MUST NOT open another connection to it for pairing. It pairs on the existing connection instead.
 
@@ -246,8 +246,8 @@ The **server is the Noise initiator**, the **client is the Noise responder**, re
 
 A suite specifies the `<DH>_<cipher>_<hash>` part of the full Noise protocol name. Sendspin defines two:
 
-- `25519_ChaChaPoly_SHA256` - software-friendly suite
-- `25519_AESGCM_SHA256` - hardware-accelerated suite (AES-NI / ARMv8 Crypto Extensions)
+- `'25519_ChaChaPoly_SHA256'` - software-friendly suite
+- `'25519_AESGCM_SHA256'` - hardware-accelerated suite (AES-NI / ARMv8 Crypto Extensions)
 
 Servers MUST support both suites. Clients MUST support at least one.
 
@@ -307,7 +307,7 @@ Both sides MUST hash the raw message bytes exactly as sent and received, not a r
 
 A server-side failure decided from the cleartext [`client/init`](#client--server-clientinit) alone - an unsupported `version`, an unknown `suite`, or a message that is not valid JSON of the defined shape - is an **init failure**: the server MUST send [`server/error`](#server--client-servererror) with the matching reason, then close the connection. The message is unauthenticated, so the reason is a hint for logging and operator display.
 
-A `client/init` that parses as JSON of the message envelope and whose `version` is an integer other than `1` is `unsupported_version` regardless of its other payload fields, since a future version may define a different shape. Every other shape failure, including input that is not valid JSON, is `malformed`; `suite` is checked after `version`, then the remaining fields.
+A `client/init` that parses as JSON of the message envelope and whose `version` is an integer other than `1` is `'unsupported_version'` regardless of its other payload fields, since a future version may define a different shape. Every other shape failure, including input that is not valid JSON, is `'malformed'`; `suite` is checked after `version`, then the remaining fields.
 
 Every other handshake-phase failure - a client-side rejection of `server/init`, a handshake timeout, a malformed inner `noise/handshake` payload, a `psk_id` lookup miss without the [Sentinel Fallback](#sentinel-fallback), Noise AEAD failure, AEAD failure once in transport mode, or a cleartext message received after switching to transport mode - is a **silent failure**: the detecting side closes the connection without sending any further message.
 
@@ -584,9 +584,9 @@ The same `noise/handshake` message is used for the in-band [re-handshake](#re-ha
 Sent by the server in place of [`server/init`](#server--client-serverinit) when it cannot accept the client's [`client/init`](#client--server-clientinit). The server closes the connection after sending. See [Failure Handling](#failure-handling).
 
 - `reason`: string - one of:
-  - `unsupported_version` - the client's `version` is not one the server implements
-  - `unsupported_suite` - the client's `suite` is not one the server implements
-  - `malformed` - `client/init` is not valid JSON of the defined shape
+  - `'unsupported_version'` - the client's `version` is not one the server implements
+  - `'unsupported_suite'` - the client's `suite` is not one the server implements
+  - `'malformed'` - `client/init` is not valid JSON of the defined shape
 
 ### Server → Client: `server/hello`
 
@@ -602,7 +602,7 @@ Sent by the client once it has received [`server/hello`](#server--client-serverh
 
 Clients that can output audio SHOULD have the role `player`.
 
-- `name`: string - friendly name of the client, [plain text](#definitions). MUST be at most 64 bytes in UTF-8. A client can let servers change it with [`set_name`](#server--client-servercommand)
+- `name`: string - friendly name of the client, [plain text](#definitions). MUST be at most 64 bytes in UTF-8. A client can let servers change it with [`'set_name'`](#server--client-servercommand)
 - `device_info?`: object - optional information about the device. Each string is [plain text](#definitions) and MUST be at most 64 bytes in UTF-8
   - `product_name?`: string - device model/product name
   - `manufacturer?`: string - device manufacturer name
@@ -636,7 +636,7 @@ Declares the server's current purpose on this connection. Sent as an encrypted m
 - `active_roles?`: string[] - versioned roles that are active for this client (e.g., `player@v1`, `controller@v1`). Required on the first `server/activate`; persists across subsequent `server/activate` messages that omit it. MUST be empty on connections not capable of playback (see below). A client treats a first `server/activate` that omits it as carrying an empty `active_roles`.
 - `pairing?`: object - parameters of the pairing attempt this activation admits. Required when `'pairing'` is in `activities`; absent otherwise. A client ignores this field when `activities` does not include `'pairing'`.
   - `method`: 'dynamic_pairing_code' | 'pairing_psk' | 'static_pairing_code' - pairing method the server picked, drawn from the client's `supported_pair_methods`.
-  - `format?`: 'digits' | 'qr_code' - the dynamic [emission format](#dynamic-pairing-code-flow), drawn from the client's `dynamic_pairing_code` descriptor. Required when `method` is `'dynamic_pairing_code'`; absent otherwise. The server selects `qr_code` only when its operator interface can scan a QR code.
+  - `format?`: 'digits' | 'qr_code' - the dynamic [emission format](#dynamic-pairing-code-flow), drawn from the client's `dynamic_pairing_code` descriptor. Required when `method` is `'dynamic_pairing_code'`; absent otherwise. The server selects `'qr_code'` only when its operator interface can scan a QR code.
 
 The activity sets the server may legitimately declare are constrained by which PSK matched during the [Noise handshake](#encryption):
 
@@ -656,9 +656,9 @@ When `'pairing'` is in `activities`, `pairing.method` MUST be `'pairing_psk'` if
 
 - If the session is [unpaired](#definitions), the client does not have [unpaired access](#unpaired-access) enabled, and enabling unpaired access would make the activation admissible - close the connection with [`client/goodbye`](#client--server-clientgoodbye) reason `'pairing_required'`.
 - If `activities` is not an allowed set for the matched PSK, or `active_roles` is non-empty on a connection that is not playback-capable - close the connection with [`client/goodbye`](#client--server-clientgoodbye) reason `'unauthorized'`.
-- If `'pairing'` is in `activities` with a `pairing.method` the matched PSK disallows or the client does not currently offer, or a `pairing.format` the client does not currently offer - reply with [`pair/abort`](#client--server-pairabort) reason `method_not_supported`, leaving the connection open.
+- If `'pairing'` is in `activities` with a `pairing.method` the matched PSK disallows or the client does not currently offer, or a `pairing.format` the client does not currently offer - reply with [`pair/abort`](#client--server-pairabort) reason `'method_not_supported'`, leaving the connection open.
 
-**Worked example (`pairing_required`).** A Sentinel-keyed connection to a client with unpaired access disabled receives `activities: ['playback']` and `active_roles: ['player@v1']`. Under a hypothetical `unpaired_access: enabled`, `['playback']` would be an allowed set for the Sentinel PSK and the connection would be playback-capable, so the activation would be admissible: the client closes with `'pairing_required'`.
+**Worked example (`'pairing_required'`).** A Sentinel-keyed connection to a client with unpaired access disabled receives `activities: ['playback']` and `active_roles: ['player@v1']`. Under a hypothetical `unpaired_access: enabled`, `['playback']` would be an allowed set for the Sentinel PSK and the connection would be playback-capable, so the activation would be admissible: the client closes with `'pairing_required'`.
 
 Servers SHOULD declare the minimal set of activities that reflects the connection's current purpose, and drop an activity as soon as that purpose ends. Admission between competing connections is decided by the highest-ranked declared activity (see [Multiple servers](#multiple-servers-server-initiated)), so keeping an unused activity declared would degrade multi-server cooperation. A server SHOULD declare `'playback'` while the client's group is playing or while it wants the client's `source` to stream, whatever roles are active, and drop it once neither is the case, not at a track change or while the client moves to another playing group.
 
@@ -711,7 +711,7 @@ Every message MUST carry `available` and the full state of the `client` object a
   - `true` - client is operational and ready to participate in playback
   - `false` - the client is in use by an external system and will not yield to Sendspin on request. See [External Source Handling](#external-source-handling)
 - `client?`: object - client-level state. A client that supports a client-level command MUST include it in its initial `client/state`; other clients omit it
-  - `supported_commands`: string[] - client-level commands the server MAY send in [`server/command`](#server--client-servercommand) on this connection, subset of: 'set_name', empty when the client accepts none. Servers MUST ignore entries they do not recognize
+  - `supported_commands`: string[] - client-level commands the server MAY send in [`server/command`](#server--client-servercommand) on this connection, subset of: `'set_name'`, empty when the client accepts none. Servers MUST ignore entries they do not recognize
   - `name`: string - current friendly name of the client, [plain text](#definitions). MUST be at most 64 bytes in UTF-8
 - `player?`: object - only if the `player` role is active ([see player state object details](#client--server-clientstate-player-object))
 - `source?`: object - only if the `source` role is active ([see source state object details](#client--server-clientstate-source-object))
@@ -752,7 +752,7 @@ If the client is already in a solo group:
 - Stop playback and send [`stream/end`](#server--client-streamend) for all active streams, if any
 - If `playback_state` was not already `'stopped'`, send [`group/update`](#server--client-groupupdate) reporting `playback_state: 'stopped'`
 
-When a client returns to `available: true`, the server MUST NOT auto-rejoin it to its previous group or restart playback. The client remains in the solo group until the server groups it for another reason, such as an explicit [`switch`](#switch-command-cycle), an operator action or a start of playback that includes it.
+When a client returns to `available: true`, the server MUST NOT auto-rejoin it to its previous group or restart playback. The client remains in the solo group until the server groups it for another reason, such as an explicit [`'switch'`](#switch-command-cycle), an operator action or a start of playback that includes it.
 
 ### Client → Server: `client/command`
 
@@ -794,13 +794,13 @@ Server sends commands to the client. Contains a client-level command object and 
 
 - `client?`: object - a client-level command
   - `command`: 'set_name' - MUST be listed in `supported_commands` from the latest `client` object the server received in [`client/state`](#client--server-clientstate); commands absent from the client's current `supported_commands` are ignored by the client
-  - `name?`: string - new friendly name of the client, [plain text](#definitions) of at most 64 bytes in UTF-8, required if `command` is `set_name`, absent otherwise
+  - `name?`: string - new friendly name of the client, [plain text](#definitions) of at most 64 bytes in UTF-8, required if `command` is `'set_name'`, absent otherwise
 - `player?`: object - only if the `player` role is active ([see player command object details](#server--client-servercommand-player-object))
 - `source?`: object - only if the `source` role is active ([see source command object details](#server--client-servercommand-source-object))
 
 [Application-specific roles](#application-specific-roles) MAY also include objects in this message (keys starting with `_`).
 
-**Name:** `set_name` renames the client. The client MUST persist the new name across reboots and server reconnections and report it in `name` on every connection where it sends `client/state`. The latest reported `name` replaces the `name` from [`client/hello`](#client--server-clienthello), and the client uses it from then on in `client/hello`. A client that holds a [pairing record](#pairing-records) MUST NOT list 'set_name' on an [unpaired session](#definitions). A client that holds none MAY list it there, until it is paired. The server learns the client-level commands from `client/state`, so it can rename a client only on a connection where it has activated at least one role.
+**Name:** `'set_name'` renames the client. The client MUST persist the new name across reboots and server reconnections and report it in `name` on every connection where it sends `client/state`. The latest reported `name` replaces the `name` from [`client/hello`](#client--server-clienthello), and the client uses it from then on in `client/hello`. A client that holds a [pairing record](#pairing-records) MUST NOT list `'set_name'` on an [unpaired session](#definitions). A client that holds none MAY list it there, until it is paired. The server learns the client-level commands from `client/state`, so it can rename a client only on a connection where it has activated at least one role.
 
 ### Server → Client: `stream/start`
 
@@ -829,7 +829,7 @@ The server MUST NOT send this message when no targeted streams are active.
 
 - `server_transmitted`: integer - timestamp that the server transmitted this message in microseconds
 - `from_timestamp?`: integer - server clock time in microseconds. If present, clients keep the buffered data before this time and clear only the data at or after it, as each targeted role defines
-- `roles?`: non-empty string[] - roles to clear: '[player](#server--client-streamclear-player)', '[visualizer](#server--client-streamclear-visualizer)', or both. Every listed role MUST have an active stream. If omitted, clears all active player and visualizer streams
+- `roles?`: non-empty string[] - roles to clear: [`'player'`](#server--client-streamclear-player), [`'visualizer'`](#server--client-streamclear-visualizer), or both. Every listed role MUST have an active stream. If omitted, clears all active player and visualizer streams
 
 [Application-specific roles](#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
@@ -851,7 +851,7 @@ When a group pauses, the server MUST end the active `player` and `visualizer` st
 
 The server MUST NOT send this message when no server-to-client streams are active.
 
-- `roles?`: non-empty string[] - roles to end streams for ('player', 'artwork', 'visualizer'). Every listed role MUST have an active stream. If omitted, ends all active streams
+- `roles?`: non-empty string[] - roles to end streams for (`'player'`, `'artwork'`, `'visualizer'`). Every listed role MUST have an active stream. If omitted, ends all active streams
 
 [Application-specific roles](#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
@@ -867,7 +867,7 @@ Starts a client-to-server stream for one or more roles. If sent for a role whose
 
 Ends the client-to-server stream for one or more roles.
 
-- `roles?`: non-empty string[] - roles to end streams for ('[source](#client--server-client-streamend-source)'). If omitted, ends all open client-to-server streams
+- `roles?`: non-empty string[] - roles to end streams for ([`'source'`](#client--server-client-streamend-source)). If omitted, ends all open client-to-server streams
 
 [Application-specific roles](#application-specific-roles) MAY also be included in this array (names starting with `_`).
 
@@ -901,14 +901,14 @@ Sent by the client before gracefully closing the connection. This allows the cli
 Upon receiving this message, the server SHOULD initiate the disconnect.
 
 - `reason`: 'another_server' | 'shutdown' | 'restart' | 'user_request' | 'unauthorized' | 'pairing_required' | 'concurrent_attempt' | 'unpaired'
-  - `another_server` - client is switching to a different server. A client that leaves one server for another MUST send this reason to the server it is leaving. Server SHOULD NOT auto-reconnect but SHOULD show the client as available for future playback
-  - `shutdown` - client is shutting down. When the device is powering off or otherwise going offline and no more specific reason applies, clients SHOULD send this reason. Server SHOULD auto-reconnect
-  - `restart` - client is restarting and will reconnect. Server SHOULD auto-reconnect
-  - `user_request` - user explicitly requested to disconnect from this server. Server SHOULD NOT auto-reconnect
-  - `unauthorized` - the server declared an activity set or `active_roles` the client is not authorized for (see [`server/activate`](#server--client-serveractivate)). Server SHOULD NOT auto-reconnect with the same activity set
-  - `pairing_required` - the client refused, or no longer admits, an [unpaired access](#unpaired-access) connection because it does not have unpaired access enabled. Server SHOULD NOT auto-reconnect without pairing first
-  - `concurrent_attempt` - the client refused the connection under the [multiple-server admission rules](#multiple-servers-server-initiated). Server MAY retry later
-  - `unpaired` - the client has processed [`server/unpair`](#server--client-serverunpair) from this server. Server SHOULD NOT auto-reconnect
+  - `'another_server'` - client is switching to a different server. A client that leaves one server for another MUST send this reason to the server it is leaving. Server SHOULD NOT auto-reconnect but SHOULD show the client as available for future playback
+  - `'shutdown'` - client is shutting down. When the device is powering off or otherwise going offline and no more specific reason applies, clients SHOULD send this reason. Server SHOULD auto-reconnect
+  - `'restart'` - client is restarting and will reconnect. Server SHOULD auto-reconnect
+  - `'user_request'` - user explicitly requested to disconnect from this server. Server SHOULD NOT auto-reconnect
+  - `'unauthorized'` - the server declared an activity set or `active_roles` the client is not authorized for (see [`server/activate`](#server--client-serveractivate)). Server SHOULD NOT auto-reconnect with the same activity set
+  - `'pairing_required'` - the client refused, or no longer admits, an [unpaired access](#unpaired-access) connection because it does not have unpaired access enabled. Server SHOULD NOT auto-reconnect without pairing first
+  - `'concurrent_attempt'` - the client refused the connection under the [multiple-server admission rules](#multiple-servers-server-initiated). Server MAY retry later
+  - `'unpaired'` - the client has processed [`server/unpair`](#server--client-serverunpair) from this server. Server SHOULD NOT auto-reconnect
 
 An auto-reconnect is any new connection made without an operator action, including one prompted by an mDNS response for the client, whether it reports a new service or updates a known one.
 
@@ -918,7 +918,7 @@ On a client-initiated connection the server cannot reconnect; the reconnect guid
 
 Connections may be lost without this message (e.g., crash, network loss). Clients MAY deliberately close without sending `client/goodbye` unless this specification requires it. After sending `client/goodbye`, clients MAY close immediately without waiting for the server to disconnect. When a client disconnects without sending `client/goodbye`:
 
-- On a connection whose `activities` are empty, or include `'playback'`, servers SHOULD assume the disconnect reason is `restart` and attempt to auto-reconnect.
+- On a connection whose `activities` are empty, or include `'playback'`, servers SHOULD assume the disconnect reason is `'restart'` and attempt to auto-reconnect.
 - Otherwise, servers SHOULD treat the drop as a session termination and not auto-reconnect; resumption, if desired, is operator-driven.
 - Servers SHOULD also apply backoff on repeated Noise-handshake failures to avoid tight reconnect loops.
 
@@ -940,7 +940,7 @@ The client reveals the new long-term PSK only after `server_kc` verifies, and on
 
 Static pairing methods (Pairing PSK, Static Pairing Code) do not use the device's out-channel. Dynamic pairing (Dynamic Pairing Code) takes over the out-channel - typically the audio output or display - to emit the per-session pairing code.
 
-Clients with a usable out-channel (display, speaker, etc.) SHOULD offer `dynamic_pairing_code` rather than `static_pairing_code`, which is intended for devices without one. Clients whose display can render a QR code should also offer the `qr_code` [emission format](#dynamic-pairing-code-flow).
+Clients with a usable out-channel (display, speaker, etc.) SHOULD offer `dynamic_pairing_code` rather than `static_pairing_code`, which is intended for devices without one. Clients whose display can render a QR code should also offer the `'qr_code'` [emission format](#dynamic-pairing-code-flow).
 
 ### Pairing Records
 
@@ -956,7 +956,7 @@ Eviction needs no wire signal. An evicted server's next handshake references a `
 
 Pairing can run alongside playback. A [`server/activate`](#server--client-serveractivate) that adds `'pairing'` to `activities` does not by itself affect `active_roles`, streams, or group membership. Where a [pairing window](#pairing-window) holds server-driven output - the speaker playing the stream, the display showing artwork - the client suspends it locally, staying [`available`](#client--server-clientstate) throughout. Streams stay open and their timeline is unaffected: a player discards the audio scheduled during the hold and afterwards resumes in sync.
 
-Each pairing `server/activate` admits one **pairing attempt**, in progress from [`client/pair-init`](#client--server-clientpair-init) until success or [`pair/abort`](#client--server-pairabort). [`client/pair-pending`](#client--server-clientpair-pending) precedes an attempt and does not start it. The client bounds each attempt with an **attempt timeout** measured from its first message (recommended 2 minutes); on expiry it sends `pair/abort` with reason `attempt_timeout`.
+Each pairing `server/activate` admits one **pairing attempt**, in progress from [`client/pair-init`](#client--server-clientpair-init) until success or [`pair/abort`](#client--server-pairabort). [`client/pair-pending`](#client--server-clientpair-pending) precedes an attempt and does not start it. The client bounds each attempt with an **attempt timeout** measured from its first message (recommended 2 minutes); on expiry it sends `pair/abort` with reason `'attempt_timeout'`.
 
 The `server/activate` that ends the pairing transition declares the connection's resulting `activities` and `active_roles`.
 
@@ -964,7 +964,7 @@ The same `server/activate` can also end a pairing attempt without finalizing: se
 
 After sending `pair/abort` or leaving pairing, a server silently discards pairing messages still in flight from the client - messages sent before the client observed the abort or leave `server/activate`. A client that has aborted an attempt likewise silently discards pairing messages received before the next `server/activate`.
 
-A server MAY send such a cancelling `server/activate` at any point during a pairing attempt. On receipt the client abandons the attempt, discarding all pairing state, and proceeds under the declared activities; an abandoned attempt does not count against a [pairing window](#pairing-window), and its rounds count toward the [round limit](#rounds) only when the code was already being emitted. A server cancelling on operator action SHOULD first send [`pair/abort`](#client--server-pairabort) with reason `user_cancelled`, so the client can surface why the attempt ended. Servers SHOULD apply their own timeout while waiting for [`client/pair-init`](#client--server-clientpair-init), cancelling as above on expiry.
+A server MAY send such a cancelling `server/activate` at any point during a pairing attempt. On receipt the client abandons the attempt, discarding all pairing state, and proceeds under the declared activities; an abandoned attempt does not count against a [pairing window](#pairing-window), and its rounds count toward the [round limit](#rounds) only when the code was already being emitted. A server cancelling on operator action SHOULD first send [`pair/abort`](#client--server-pairabort) with reason `'user_cancelled'`, so the client can surface why the attempt ended. Servers SHOULD apply their own timeout while waiting for [`client/pair-init`](#client--server-clientpair-init), cancelling as above on expiry.
 
 ### Unpaired Access
 
@@ -993,19 +993,19 @@ sequenceDiagram
 
     Server->>Client: server/hello (name)
     Client->>Server: client/hello (supported_pair_methods)
-    Server->>Client: server/activate (activities=['pairing'], active_roles=[], pairing={method: pairing_psk})
+    Server->>Client: server/activate (activities=['pairing'], active_roles=[], pairing={method: 'pairing_psk'})
     Client->>Server: client/pair-init
     Client->>Server: client/pair-finalize (long_term_psk)
     Server->>Client: server/pair-finalize
     Note over Client,Server: Both sides persist the pairing record. Server re-handshakes to the new long-term PSK, then sends server/activate.
 ```
 
-If a connection is already open under any other PSK - Sentinel or a [long-term PSK](#definitions) - when the operator picks `pairing_psk`, the server first [re-handshakes](#re-handshake) to the pairing PSK before sending the `server/activate` shown above.
+If a connection is already open under any other PSK - Sentinel or a [long-term PSK](#definitions) - when the operator picks `'pairing_psk'`, the server first [re-handshakes](#re-handshake) to the pairing PSK before sending the `server/activate` shown above.
 
 Two standing client obligations follow from this flow:
 
 1. The client MUST keep its pairing PSK among its handshake PSK candidates at all times, not only while a pairing activity is running: the server's re-handshake to the pairing PSK succeeds only if the client already recognizes its `psk_id`.
-2. Before sending [`client/pair-init`](#client--server-clientpair-init), the client MUST verify that the connection's matched PSK is the pairing PSK (the receiving side of the `pairing.method` invariant in [`server/activate`](#server--client-serveractivate)); on mismatch it aborts with [`pair/abort`](#client--server-pairabort) reason `method_not_supported`.
+2. Before sending [`client/pair-init`](#client--server-clientpair-init), the client MUST verify that the connection's matched PSK is the pairing PSK (the receiving side of the `pairing.method` invariant in [`server/activate`](#server--client-serveractivate)); on mismatch it aborts with [`pair/abort`](#client--server-pairabort) reason `'method_not_supported'`.
 
 **Pairing Token.** A server needs both the [pairing PSK](#definitions) and the client's static public key to select and verify the client's Noise identity. The two are distributed together in a version-0 [pairing token](#pairing-token):
 
@@ -1026,7 +1026,7 @@ SP:0AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYP6BYPC4PSOLZXH5DU6V97M5XXO
 
 ### Dynamic Pairing Code Flow
 
-Pairing with a per-session pairing code derived from the Noise handshake and emitted by the client via its out-channel, in one of two **emission formats** (the activation's [`format`](#server--client-serveractivate)): `digits` - a decimal code the operator types into the server - or `qr_code` - a code rendered as a QR code that the operator scans into the server. Either way, a [PAKE](#pake) round authenticates both sides. Every attempt is gesture-gated by a [pairing window](#pairing-window).
+Pairing with a per-session pairing code derived from the Noise handshake and emitted by the client via its out-channel, in one of two **emission formats** (the activation's [`format`](#server--client-serveractivate)): `'digits'` - a decimal code the operator types into the server - or `'qr_code'` - a code rendered as a QR code that the operator scans into the server. Either way, a [PAKE](#pake) round authenticates both sides. Every attempt is gesture-gated by a [pairing window](#pairing-window).
 
 ```mermaid
 sequenceDiagram
@@ -1038,7 +1038,7 @@ sequenceDiagram
     Server->>Client: server/hello (name)
     Client->>Server: client/hello (supported_pair_methods)
     Note over Server: Operator picks dynamic pairing code
-    Server->>Client: server/activate (activities=['pairing'], active_roles=[], pairing={method: dynamic_pairing_code, format: digits|qr_code})
+    Server->>Client: server/activate (activities=['pairing'], active_roles=[], pairing={method: 'dynamic_pairing_code', format: 'digits'|'qr_code'})
     opt no window open
         Client->>Server: client/pair-pending
         Note over Client: Operator opens pairing window
@@ -1080,11 +1080,11 @@ digits:   code_int = uint256_be(digest) mod 10^6
 qr_code:  code     = digest[0..23]
 ```
 
-The hash input is the UTF-8 bytes of the literal label `"sendspin-pairing-code-derive-v1"` (no separator, no NUL terminator) followed by `h` (32 bytes, raw), `nonce_A` (32 bytes, raw), and `nonce_B` (32 bytes, raw). In the `digits` format the full 32-byte SHA-256 output is interpreted as an unsigned big-endian 256-bit integer and reduced modulo 10^6, zero-padded on the left to exactly 6 ASCII digits. The pairing code bytes fed into CPace as `PRS` are these 6 ASCII digits - the same per-digit encoding as the static pairing code. In the `qr_code` format the pairing code is binary - the first 24 bytes of the digest - and the code bytes fed into CPace as `PRS` are these 24 raw bytes.
+The hash input is the UTF-8 bytes of the literal label `"sendspin-pairing-code-derive-v1"` (no separator, no NUL terminator) followed by `h` (32 bytes, raw), `nonce_A` (32 bytes, raw), and `nonce_B` (32 bytes, raw). In the `'digits'` format the full 32-byte SHA-256 output is interpreted as an unsigned big-endian 256-bit integer and reduced modulo 10^6, zero-padded on the left to exactly 6 ASCII digits. The pairing code bytes fed into CPace as `PRS` are these 6 ASCII digits - the same per-digit encoding as the static pairing code. In the `'qr_code'` format the pairing code is binary - the first 24 bytes of the digest - and the code bytes fed into CPace as `PRS` are these 24 raw bytes.
 
 **Digits emission.** A client that displays the pairing code follows [Pairing Code Presentation](#pairing-code-presentation). A client that speaks it does so from audio it bundles itself - recordings or a synthesizer - and the server supplies none. A speaking client SHOULD use the best-matching language it supports, treating the server's [`languages`](#server--client-serverhello) as the language priority list under [RFC 4647](https://www.rfc-editor.org/rfc/rfc4647#section-3.4) Lookup matching, and falling back to its own default when nothing matches. Spoken emission reads single digits in the [presentation groups](#pairing-code-presentation) and SHOULD leave a short gap between digits and a longer one between groups.
 
-**QR-code emission.** In the `qr_code` format the client presents the pairing code as a version-1 [pairing token](#pairing-token) with the 24-byte code as its payload (39 body characters), rendered as a QR code on its display. The server applies the token [decoding](#pairing-token) rules to operator input; the first 24 payload bytes are the entered pairing code.
+**QR-code emission.** In the `'qr_code'` format the client presents the pairing code as a version-1 [pairing token](#pairing-token) with the 24-byte code as its payload (39 body characters), rendered as a QR code on its display. The server applies the token [decoding](#pairing-token) rules to operator input; the first 24 payload bytes are the entered pairing code.
 
 The reference vector for `code = 0xe0 0xe1 … 0xf7`:
 
@@ -1102,17 +1102,17 @@ SP:14DQ6FY7E4XTOP9HJ5LV6Z3PO57YPD4XT6T97N5Y
 2. `wrapped_nonce_B` [unwraps](#wrapping) to a `nonce_B` with `SHA-256("sendspin-pair-commit-v1" || nonce_B) == commit_B`
 3. `derived_code(h, nonce_A, nonce_B) == code_entered`
 
-A failed key confirmation results in [`pair/abort`](#client--server-pairabort) with reason `pairing_code_mismatch`. A `wrapped_nonce_B` that fails to decrypt, a recovered `nonce_B` that does not match `commit_B`, or an entered code that fails the binding check is a [protocol error](#protocol-errors). Any failure discards the received `wrapped_psk`. Only when all three checks pass does the server process [`client/pair-finalize`](#client--server-clientpair-finalize), [unwrapping](#wrapping) the PSK.
+A failed key confirmation results in [`pair/abort`](#client--server-pairabort) with reason `'pairing_code_mismatch'`. A `wrapped_nonce_B` that fails to decrypt, a recovered `nonce_B` that does not match `commit_B`, or an entered code that fails the binding check is a [protocol error](#protocol-errors). Any failure discards the received `wrapped_psk`. Only when all three checks pass does the server process [`client/pair-finalize`](#client--server-clientpair-finalize), [unwrapping](#wrapping) the PSK.
 
 #### Rounds
 
-An attempt runs **rounds** against the same pairing code. A round begins with [`server/pair-init`](#server--client-serverpair-init) and ends with the client's verification of `server_kc` from [`server/pair-confirm`](#server--client-serverpair-confirm), or with the attempt. Within it the client emits the code, the operator enters it, and a separate CPace run - fresh scalars, its own `sid` - follows. On a verified `server_kc` the client continues with [`client/pair-confirm`](#client--server-clientpair-confirm). On failure the client either sends [`client/pair-retry`](#client--server-clientpair-retry), asking for another round, or ends the attempt with [`pair/abort`](#client--server-pairabort) reason `pairing_code_mismatch`. The client SHOULD retry, and MUST abort instead at the round limit. A retry keeps the attempt, its pairing code, and its running [attempt timeout](#entering-and-leaving-pairing) in place; the server begins the next round with a new `server/pair-init`.
+An attempt runs **rounds** against the same pairing code. A round begins with [`server/pair-init`](#server--client-serverpair-init) and ends with the client's verification of `server_kc` from [`server/pair-confirm`](#server--client-serverpair-confirm), or with the attempt. Within it the client emits the code, the operator enters it, and a separate CPace run - fresh scalars, its own `sid` - follows. On a verified `server_kc` the client continues with [`client/pair-confirm`](#client--server-clientpair-confirm). On failure the client either sends [`client/pair-retry`](#client--server-clientpair-retry), asking for another round, or ends the attempt with [`pair/abort`](#client--server-pairabort) reason `'pairing_code_mismatch'`. The client SHOULD retry, and MUST abort instead at the round limit. A retry keeps the attempt, its pairing code, and its running [attempt timeout](#entering-and-leaving-pairing) in place; the server begins the next round with a new `server/pair-init`.
 
 After 20 failed rounds within a [pairing window](#pairing-window) - the **round limit** - the client MUST abort rather than retry; the window is [exhausted](#pairing-window) and further attempts wait for a new one. A client MAY apply a lower limit, and MAY likewise abort rather than retry short of it.
 
 The limit is not an error state - the method stays offered - and while it holds an attempt back the client sends [`client/pair-pending`](#client--server-clientpair-pending), optionally saying in `message` what it waits for.
 
-The server MUST NOT send [`server/pair-auth`](#server--client-serverpair-auth) in a round until the operator has entered the pairing code in that round. After 20 rounds in an attempt the server MUST NOT begin another, and answers [`client/pair-retry`](#client--server-clientpair-retry) with [`pair/abort`](#client--server-pairabort) reason `pairing_code_mismatch`.
+The server MUST NOT send [`server/pair-auth`](#server--client-serverpair-auth) in a round until the operator has entered the pairing code in that round. After 20 rounds in an attempt the server MUST NOT begin another, and answers [`client/pair-retry`](#client--server-clientpair-retry) with [`pair/abort`](#client--server-pairabort) reason `'pairing_code_mismatch'`.
 
 ### Static Pairing Code Flow
 
@@ -1130,7 +1130,7 @@ sequenceDiagram
     Server->>Client: server/hello (name)
     Client->>Server: client/hello (supported_pair_methods)
     Note over Server: Operator picks static pairing code
-    Server->>Client: server/activate (activities=['pairing'], active_roles=[], pairing={method: static_pairing_code})
+    Server->>Client: server/activate (activities=['pairing'], active_roles=[], pairing={method: 'static_pairing_code'})
     opt no window open
         Client->>Server: client/pair-pending
         Note over Client: Operator opens pairing window
@@ -1149,15 +1149,15 @@ sequenceDiagram
     Note over Client,Server: Both sides persist the pairing record. Server re-handshakes to the new long-term PSK, then sends server/activate.
 ```
 
-**Client verification.** On receipt of [`server/pair-confirm`](#server--client-serverpair-confirm), the client verifies the CPace MCF tag `server_kc`. On failure the client sends [`pair/abort`](#client--server-pairabort) with reason `pairing_code_mismatch`.
+**Client verification.** On receipt of [`server/pair-confirm`](#server--client-serverpair-confirm), the client verifies the CPace MCF tag `server_kc`. On failure the client sends [`pair/abort`](#client--server-pairabort) with reason `'pairing_code_mismatch'`.
 
-**Server verification.** When [`client/pair-confirm`](#client--server-clientpair-confirm) arrives, the server verifies the CPace MCF tag `client_kc` before processing [`client/pair-finalize`](#client--server-clientpair-finalize). On failure the server sends [`pair/abort`](#client--server-pairabort) with reason `pairing_code_mismatch` and discards the received `wrapped_psk`. On success it processes `client/pair-finalize`, [unwrapping](#wrapping) the PSK.
+**Server verification.** When [`client/pair-confirm`](#client--server-clientpair-confirm) arrives, the server verifies the CPace MCF tag `client_kc` before processing [`client/pair-finalize`](#client--server-clientpair-finalize). On failure the server sends [`pair/abort`](#client--server-pairabort) with reason `'pairing_code_mismatch'` and discards the received `wrapped_psk`. On success it processes `client/pair-finalize`, [unwrapping](#wrapping) the PSK.
 
 ### Pairing Window
 
 A **pairing window** is a state in which the client has decided to accept pairing attempts. The window admits attempts only on the connection that carries its first, and closes on a completed pairing, cancellation by an operator gesture on the client, window-lifetime expiry, or a new opening gesture. It is exhausted after its fifth failed attempt (the client's verification of `server_kc` fails) in the Static Pairing Code Flow or at the [round limit](#rounds) in the Dynamic Pairing Code Flow: it stays open but admits no further attempts. Drop of its connection frees an unexhausted window for another connection's first attempt. An attempt that ends any other way - timed out or cancelled - neither closes nor exhausts the window.
 
-An attempt is **gesture-gated** - the client withholds [`client/pair-init`](#client--server-clientpair-init) until a window is open - for every `static_pairing_code` and `dynamic_pairing_code` attempt.
+An attempt is **gesture-gated** - the client withholds [`client/pair-init`](#client--server-clientpair-init) until a window is open - for every `'static_pairing_code'` and `'dynamic_pairing_code'` attempt.
 
 Pairing Window mechanics:
 
@@ -1178,7 +1178,7 @@ A **pairing token** is a single case-insensitive ASCII string carrying a pairing
 token = "SP:" || version || body
 ```
 
-- `version` - a single alphanumeric character selecting the payload the body carries. This document defines version `0` - a [pairing PSK with the client identity](#pairing-psk-flow) - and version `1` - a per-session [dynamic pairing code](#dynamic-pairing-code-flow) in the `qr_code` emission format.
+- `version` - a single alphanumeric character selecting the payload the body carries. This document defines version `0` - a [pairing PSK with the client identity](#pairing-psk-flow) - and version `1` - a per-session [dynamic pairing code](#dynamic-pairing-code-flow) in the `'qr_code'` emission format.
 
 A payload becomes `body` by:
 
@@ -1202,7 +1202,7 @@ The code-based pairing flows use **CPACE-X25519-SHA512** as the PAKE constructio
 
 Sendspin instantiates CPace's inputs as follows:
 
-- `PRS` - the pairing code as a byte string: the literal decimal digits as UTF-8 (e.g., `0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38` for the pairing code `"12345678"`), or in the `qr_code` emission format the raw 24-byte code.
+- `PRS` - the pairing code as a byte string: the literal decimal digits as UTF-8 (e.g., `0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38` for the pairing code `"12345678"`), or in the `'qr_code'` emission format the raw 24-byte code.
 - `sid` - the UTF-8 bytes `"sendspin-pair-pake-v1"` || `h` || `pairing_index` || `round`. `h` is the Noise handshake hash (32 bytes, raw) available immediately after Noise transport mode begins; `pairing_index` is the number of pairing [`server/activate`](#server--client-serveractivate) messages sent since the last Noise handshake, encoded as a big-endian uint32 (4 bytes); `round` is the number of the [round](#rounds) within the attempt, 1 for the first - always 1 in the Static Pairing Code Flow - encoded as a big-endian uint32 (4 bytes).
 - `CI` - empty.
 - `ADa` - the UTF-8 bytes `"server"`.
@@ -1241,7 +1241,7 @@ A condition during pairing that no conformant peer produces - a malformed or mis
   - `locations?`: ('device' | 'leaflet' | 'operator')[]
 - `dynamic_pairing_code?`: object
   - `out_channels`: ('display' | 'speaker')[] - the channels through which the per-session pairing code is conveyed to the operator.
-  - `formats`: ('digits' | 'qr_code')[] - the [emission formats](#dynamic-pairing-code-flow) the client offers. Non-empty; `qr_code` requires a display able to render a QR code.
+  - `formats`: ('digits' | 'qr_code')[] - the [emission formats](#dynamic-pairing-code-flow) the client offers. Non-empty; `'qr_code'` requires a display able to render a QR code.
 
 `locations` is an informational hint listing where the operator can find the method's configured secret: printed on the device, on a leaflet in the box, or set by the operator. A printed pairing PSK MUST be rendered as a QR code of its [pairing token](#pairing-token).
 
@@ -1327,14 +1327,14 @@ Acknowledges that the server has persisted the pairing record. After receiving t
 
 #### Client ↔ Server: `pair/abort`
 
-Aborts a pairing attempt, started or not. With reason `concurrent_attempt` the sender closes the connection after sending, otherwise the connection stays open. A `pair/abort` received after the receiver has itself ended the attempt has no effect.
+Aborts a pairing attempt, started or not. With reason `'concurrent_attempt'` the sender closes the connection after sending, otherwise the connection stays open. A `pair/abort` received after the receiver has itself ended the attempt has no effect.
 
 - `reason`: string - one of:
-  - `attempt_timeout` (client) - the pairing attempt did not complete within the [attempt timeout](#entering-and-leaving-pairing)
-  - `concurrent_attempt` (client) - another pairing attempt is already in progress with this client, or the client rejected or displaced this pairing (see [Multiple servers](#multiple-servers-server-initiated))
-  - `method_not_supported` (client) - the server's activity set and `pairing.method` are not a permitted combination for the matched PSK, or `pairing.method` names a method the client does not currently offer, or `pairing.format` names an emission format the client does not currently offer
-  - `pairing_code_mismatch` (client or server) - PAKE key-confirmation failed
-  - `user_cancelled` (client or server) - operator aborted the pairing through a local UI
+  - `'attempt_timeout'` (client) - the pairing attempt did not complete within the [attempt timeout](#entering-and-leaving-pairing)
+  - `'concurrent_attempt'` (client) - another pairing attempt is already in progress with this client, or the client rejected or displaced this pairing (see [Multiple servers](#multiple-servers-server-initiated))
+  - `'method_not_supported'` (client) - the server's activity set and `pairing.method` are not a permitted combination for the matched PSK, or `pairing.method` names a method the client does not currently offer, or `pairing.format` names an emission format the client does not currently offer
+  - `'pairing_code_mismatch'` (client or server) - PAKE key-confirmation failed
+  - `'user_cancelled'` (client or server) - operator aborted the pairing through a local UI
 
 ## Player messages
 This section describes messages specific to clients with the `player` role, which handle audio output and synchronized playback. Player clients receive timestamped audio data, manage their own volume and mute state, and can change their preferred audio format based on their capabilities and current conditions.
@@ -1350,24 +1350,24 @@ The `player@v1_support` object in [`client/hello`](#client--server-clienthello) 
 - `player@v1_support`: object
   - `supported_formats`: object[] - non-empty list of supported audio formats in priority order (first is preferred)
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST ignore entries whose `codec` they do not recognize, also when that leaves none
-    - `channels`: integer - supported number of channels, 1-8 (e.g., 1 = mono, 2 = stereo); 1 or 2 for `opus`
+    - `channels`: integer - supported number of channels, 1-8 (e.g., 1 = mono, 2 = stereo); 1 or 2 for `'opus'`
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100)
-    - `bit_depth`: integer - bit depth for this format (e.g., 16, 24); meaningful for `pcm` and `flac` only, ignored for `opus`
+    - `bit_depth`: integer - bit depth for this format (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, ignored for `'opus'`
   - `buffer_capacity`: integer - maximum total size in bytes of outstanding audio chunks, as defined in [Player Buffer Accounting](#player-buffer-accounting)
 
-Servers MUST support `flac` at every combination of a `bit_depth` of 16 or 24, 1 or 2 `channels`, and a `sample_rate` of 44100 or 48000, MUST support `pcm` at the same combinations with a `bit_depth` of 16, and MAY support other formats, including `opus`. Players are not told which codecs a server supports; the server selects only among the formats it can produce, as described below. A server that can produce none of the `supported_formats` entries SHOULD NOT activate `player@v1`.
+Servers MUST support `'flac'` at every combination of a `bit_depth` of 16 or 24, 1 or 2 `channels`, and a `sample_rate` of 44100 or 48000, MUST support `'pcm'` at the same combinations with a `bit_depth` of 16, and MAY support other formats, including `'opus'`. Players are not told which codecs a server supports; the server selects only among the formats it can produce, as described below. A server that can produce none of the `supported_formats` entries SHOULD NOT activate `player@v1`.
 
-**Note:** Opus is covered by third-party patents. Implementers that ship `opus` in a commercial product are responsible for any license fees that apply; the patent pool does not target open-source software distributed independently from a hardware device.
+**Note:** Opus is covered by third-party patents. Implementers that ship `'opus'` in a commercial product are responsible for any license fees that apply; the patent pool does not target open-source software distributed independently from a hardware device.
 
 For each [`stream/start`](#server--client-streamstart) the server SHOULD select the [`format`](#client--server-clientstate-player-object) the player's state currently prefers when one is set and the server can produce it for the current track, and otherwise the highest-priority `supported_formats` entry it can produce. It MAY select a different entry when warranted, for example to match a track's native sample rate and avoid resampling or to apply an operator-configured format, and MAY switch formats on a later track by sending a new `stream/start`.
 
-**PCM Encoding Convention:** For the `pcm` codec, samples are encoded as little-endian signed integers (two's complement). 24-bit samples are packed as 3 bytes per sample.
+**PCM Encoding Convention:** For the `'pcm'` codec, samples are encoded as little-endian signed integers (two's complement). 24-bit samples are packed as 3 bytes per sample.
 
 **Codec framing:** Each binary audio chunk carries whole codec units; a unit never spans chunks. Per codec:
 
-- `pcm`: any whole number of PCM frames (one frame = one sample across all channels), interleaved by channel, encoded per the convention above. `codec_header` is absent.
-- `flac`: one or more complete FLAC frames. `codec_header` is required and carries the `fLaC` stream marker followed by the STREAMINFO metadata block.
-- `opus`: exactly one Opus packet ([RFC 6716](https://www.rfc-editor.org/rfc/rfc6716)) per chunk, with no container. `codec_header` is absent; the decoder is configured from the negotiated `sample_rate` and `channels` in [`stream/start`](#server--client-streamstart).
+- `'pcm'`: any whole number of PCM frames (one frame = one sample across all channels), interleaved by channel, encoded per the convention above. `codec_header` is absent.
+- `'flac'`: one or more complete FLAC frames. `codec_header` is required and carries the `fLaC` stream marker followed by the STREAMINFO metadata block.
+- `'opus'`: exactly one Opus packet ([RFC 6716](https://www.rfc-editor.org/rfc/rfc6716)) per chunk, with no container. `codec_header` is absent; the decoder is configured from the negotiated `sample_rate` and `channels` in [`stream/start`](#server--client-streamstart).
 
 `codec_header` uses standard Base64 ([RFC 4648 section 4](https://www.rfc-editor.org/rfc/rfc4648#section-4), padding included).
 
@@ -1380,26 +1380,26 @@ Informs the server of player-specific state changes. Only for clients whose `pla
 State updates MUST be sent whenever a field in the `player` state object changes, including when the volume was changed through a `server/command` or via device controls.
 
 - `player`: object
-  - `volume?`: integer - range 0-100, MUST be included if 'volume' is in `supported_commands`
-  - `muted?`: boolean - mute state, MUST be included if 'mute' is in `supported_commands`
+  - `volume?`: integer - range 0-100, MUST be included if `'volume'` is in `supported_commands`
+  - `muted?`: boolean - mute state, MUST be included if `'mute'` is in `supported_commands`
   - `output_delay_ms`: integer - output delay in milliseconds (0-5000)
   - `required_lead_time_ms`: non-negative integer - minimum startup lead time in milliseconds (e.g., codec init, decode warmup, audio backend buffering, DAC latency). Measured from the server transmit time of the start/restart trigger (the `server_transmitted` field in [`stream/start`](#server--client-streamstart) or [`stream/clear`](#server--client-streamclear)) to the playback timestamp of the first audio chunk that can be played in full. The server treats this as a hint and MAY give less lead, except for a `stream/clear` with `from_timestamp` (see [Server Audio Send Constraints](#server-audio-send-constraints)).
   - `min_buffer_ms`: non-negative integer - requested minimum ongoing buffer duration in milliseconds (0-5000) during playback (primarily for live streams), used to absorb network jitter and ongoing decode/playback timing variance. See [Measuring timing parameters](#client--server-clientstate-player-object).
-  - `supported_commands`: string[] - subset of: 'volume', 'mute', 'set_output_delay', 'set_multichannel_group', empty when the player accepts no commands
+  - `supported_commands`: string[] - subset of: `'volume'`, `'mute'`, `'set_output_delay'`, `'set_multichannel_group'`, empty when the player accepts no commands
   - `format?`: object - the format the player currently prefers, which MUST be one of the entries in [`supported_formats`](#client--server-clienthello-playerv1-support-object). Absent means no overridden preference. See [format-selection rules](#client--server-clienthello-playerv1-support-object).
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST treat a `format` whose `codec` they do not recognize as absent
     - `channels`: integer - number of channels (e.g., 1 = mono, 2 = stereo)
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100, 48000)
-    - `bit_depth`: integer - bit depth (e.g., 16, 24); meaningful for `pcm` and `flac` only, ignored for `opus`
+    - `bit_depth`: integer - bit depth (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, ignored for `'opus'`
   - `multichannel_group?`: object - the [multichannel group](#multichannel-groups) this player is a member of, absent when it is a member of none
     - `id`: string - identifier of the multichannel group: 32 bytes, base64url-encoded without padding (43 characters). Whoever forms the multichannel group, a server or the device itself, MUST draw them from a [CSPRNG](#definitions). A value that is not 43 base64url characters is a protocol error: the receiver MUST close the connection
     - `name?`: string - friendly name of the multichannel group, [plain text](#definitions). MUST be at most 64 bytes in UTF-8, absent when the multichannel group has no name
     - `speakers`: object[] - the speakers this player drives in the multichannel group, 1-8 entries, in the order of the channels in its stream
       - `channel`: string - the [channel](#multichannel-groups) the speaker plays. MUST be at most 32 bytes in UTF-8
 
-**Supported commands:** `supported_commands` advertises settability, not reportability. It lists the commands the server MAY send, and a player MAY report `volume` or `muted` without offering the matching command: an amplifier with a physical volume knob reports the position it is set to but cannot be set remotely. Capability also cannot be inferred from field presence, since `output_delay_ms` is never optional, whether or not `set_output_delay` is offered. A server MUST NOT treat a reported `volume` or `muted` as settable while the matching command is absent from `supported_commands`, though it MAY still surface the reported value as read-only. A player MAY likewise report a `multichannel_group` without listing 'set_multichannel_group', such as one set up in its firmware. A server MUST NOT treat that multichannel group as settable, though it MAY still use it as reported. A player that holds a [pairing record](#pairing-records) MUST NOT list 'set_multichannel_group' on an [unpaired session](#definitions), as for [`set_name`](#server--client-servercommand). Servers MUST ignore `supported_commands` entries they do not recognize.
+**Supported commands:** `supported_commands` advertises settability, not reportability. It lists the commands the server MAY send, and a player MAY report `volume` or `muted` without offering the matching command: an amplifier with a physical volume knob reports the position it is set to but cannot be set remotely. Capability also cannot be inferred from field presence, since `output_delay_ms` is never optional, whether or not `'set_output_delay'` is offered. A server MUST NOT treat a reported `volume` or `muted` as settable while the matching command is absent from `supported_commands`, though it MAY still surface the reported value as read-only. A player MAY likewise report a `multichannel_group` without listing `'set_multichannel_group'`, such as one set up in its firmware. A server MUST NOT treat that multichannel group as settable, though it MAY still use it as reported. A player that holds a [pairing record](#pairing-records) MUST NOT list `'set_multichannel_group'` on an [unpaired session](#definitions), as for [`'set_name'`](#server--client-servercommand). Servers MUST ignore `supported_commands` entries they do not recognize.
 
-**Output delay:** The default is 0, meaning audio exits the device's audio port at the timestamp. `output_delay_ms` compensates for additional delay beyond the port (external speakers, amplifiers); it does not cover processing delays before the port (DAC latency, audio buffers), which the client compensates itself. Negative values are not supported and should never be required for any compliant implementation. Clients MUST persist `output_delay_ms` locally across reboots and server reconnections. Clients MAY update `output_delay_ms` and `supported_commands` when audio output changes (e.g., external speaker connected), persisting separate delays per output. A server SHOULD send `set_output_delay` only when its operator changes the output delay. A client that holds a [pairing record](#pairing-records) MUST NOT list 'set_output_delay' on an [unpaired session](#definitions). A client that holds none MAY list it there, until it is paired. Decreasing `output_delay_ms` moves output later and can temporarily leave more audio buffered than `buffer_capacity`, because the server may already have sent audio using the previous delay. Clients MUST remain operational when handling this temporary excess. They MAY drop audio and resynchronize, and SHOULD avoid audible interruptions.
+**Output delay:** The default is 0, meaning audio exits the device's audio port at the timestamp. `output_delay_ms` compensates for additional delay beyond the port (external speakers, amplifiers); it does not cover processing delays before the port (DAC latency, audio buffers), which the client compensates itself. Negative values are not supported and should never be required for any compliant implementation. Clients MUST persist `output_delay_ms` locally across reboots and server reconnections. Clients MAY update `output_delay_ms` and `supported_commands` when audio output changes (e.g., external speaker connected), persisting separate delays per output. A server SHOULD send `'set_output_delay'` only when its operator changes the output delay. A client that holds a [pairing record](#pairing-records) MUST NOT list `'set_output_delay'` on an [unpaired session](#definitions). A client that holds none MAY list it there, until it is paired. Decreasing `output_delay_ms` moves output later and can temporarily leave more audio buffered than `buffer_capacity`, because the server may already have sent audio using the previous delay. Clients MUST remain operational when handling this temporary excess. They MAY drop audio and resynchronize, and SHOULD avoid audible interruptions.
 
 **Volume and mute:** Persisting `volume` and `muted` across reboots is RECOMMENDED for players. A server MUST NOT assume these values are unchanged after a reconnect.
 
@@ -1417,10 +1417,10 @@ Request the player to perform an action, e.g., change volume or mute state.
 
 - `player`: object
   - `command`: 'volume' | 'mute' | 'set_output_delay' | 'set_multichannel_group' - MUST be listed in `supported_commands` from the latest player state the server received in [`client/state`](#client--server-clientstate-player-object); commands absent from the client's current `supported_commands` are ignored by the client
-  - `volume?`: integer - volume range 0-100, required if `command` is `volume`, absent otherwise
-  - `mute?`: boolean - true to mute, false to unmute, required if `command` is `mute`, absent otherwise
-  - `output_delay_ms?`: integer - delay in milliseconds (0-5000), required if `command` is `set_output_delay`, absent otherwise
-  - `multichannel_group?`: object - the multichannel group to store, structured like the [`multichannel_group`](#client--server-clientstate-player-object) field of the player state. Only with `set_multichannel_group`, where leaving it out removes the stored multichannel group
+  - `volume?`: integer - volume range 0-100, required if `command` is `'volume'`, absent otherwise
+  - `mute?`: boolean - true to mute, false to unmute, required if `command` is `'mute'`, absent otherwise
+  - `output_delay_ms?`: integer - delay in milliseconds (0-5000), required if `command` is `'set_output_delay'`, absent otherwise
+  - `multichannel_group?`: object - the multichannel group to store, structured like the [`multichannel_group`](#client--server-clientstate-player-object) field of the player state. Only with `'set_multichannel_group'`, where leaving it out removes the stored multichannel group
 
 The server MUST NOT send a player command to a client before that client has sent its initial [`client/state`](#client--server-clientstate).
 
@@ -1432,7 +1432,7 @@ The `player` object in [`stream/start`](#server--client-streamstart) has this st
   - `codec`: 'opus' | 'flac' | 'pcm' - codec to be used
   - `sample_rate`: integer - sample rate to be used
   - `channels`: integer - channels to be used
-  - `bit_depth`: integer - bit depth to be used; ignored for `opus`
+  - `bit_depth`: integer - bit depth to be used; ignored for `'opus'`
   - `codec_header?`: string - codec header encoded as standard Base64, if necessary (e.g., FLAC)
 
 The format MUST be one the client listed in its [`supported_formats`](#client--server-clienthello-playerv1-support-object).
@@ -1468,33 +1468,33 @@ The timestamp indicates when the first audio sample in this chunk should be outp
 
 ## Multichannel Groups
 
-A [multichannel group](#definitions) is stored on each of its members, so every server can find it without the user setting it up again. A server stores it with `set_multichannel_group`, which replaces the stored multichannel group as a whole, or removes it when the command carries no `multichannel_group`. The client MUST persist its multichannel group across reboots and server reconnections and report it in [`multichannel_group`](#client--server-clientstate-player-object). When servers disagree, the last `set_multichannel_group` the client received wins.
+A [multichannel group](#definitions) is stored on each of its members, so every server can find it without the user setting it up again. A server stores it with `'set_multichannel_group'`, which replaces the stored multichannel group as a whole, or removes it when the command carries no `multichannel_group`. The client MUST persist its multichannel group across reboots and server reconnections and report it in [`multichannel_group`](#client--server-clientstate-player-object). When servers disagree, the last `'set_multichannel_group'` the client received wins.
 
 A multichannel group does not change what the client plays. The client plays the stream the server sends, as any player, and MUST NOT select or remap channels itself.
 
 **Channels:** A `channel` names one of the speaker positions of the FLAC channel mask ([RFC 9639 section 8.6.2](https://www.rfc-editor.org/rfc/rfc9639#section-8.6.2)):
 
-- `front_left`, `front_right` - also the left and right channels of stereo audio
-- `front_center` - also the center channel of 3-channel audio
-- `lfe` - low-frequency effects, played by a subwoofer
-- `back_left`, `back_right` - also the surround channels of 5- and 6-channel audio
-- `front_left_of_center`, `front_right_of_center`
-- `back_center`
-- `side_left`, `side_right`
-- `top_center`
-- `top_front_left`, `top_front_center`, `top_front_right`
-- `top_rear_left`, `top_rear_center`, `top_rear_right`
+- `'front_left'`, `'front_right'` - also the left and right channels of stereo audio
+- `'front_center'` - also the center channel of 3-channel audio
+- `'lfe'` - low-frequency effects, played by a subwoofer
+- `'back_left'`, `'back_right'` - also the surround channels of 5- and 6-channel audio
+- `'front_left_of_center'`, `'front_right_of_center'`
+- `'back_center'`
+- `'side_left'`, `'side_right'`
+- `'top_center'`
+- `'top_front_left'`, `'top_front_center'`, `'top_front_right'`
+- `'top_rear_left'`, `'top_rear_center'`, `'top_rear_right'`
 
 Several speakers MAY play the same channel, such as two subwoofers. A `channel` the receiver does not recognize is not an error: a client stores and reports it unchanged, and a server sends that speaker silence.
 
 **Server behavior:** A server MAY ignore multichannel groups and use each player on its own. A server that uses them:
 
-- Forms a multichannel group only from players that list 'set_multichannel_group' in `supported_commands`, and gives a player more than one speaker only when its `supported_formats` include a format with that many channels. It draws a new `id` and sends `set_multichannel_group` to every member. The `id` stays the same while the multichannel group exists, also when its name, members or channels change.
+- Forms a multichannel group only from players that list `'set_multichannel_group'` in `supported_commands`, and gives a player more than one speaker only when its `supported_formats` include a format with that many channels. It draws a new `id` and sends `'set_multichannel_group'` to every member. The `id` stays the same while the multichannel group exists, also when its name, members or channels change.
 - Treats the players that report the same `id` as one multichannel group, including one that another server formed or that was set up on the players. It uses the reported values and does not ask the user to set up the multichannel group again.
-- Plays to a multichannel group by putting its available members in one [group](#definitions). Leaving that group, through `available: false`, `client/leave` or `switch`, follows the same rules as for any client and does not remove a member from its multichannel group.
+- Plays to a multichannel group by putting its available members in one [group](#definitions). Leaving that group, through `available: false`, `client/leave` or `'switch'`, follows the same rules as for any client and does not remove a member from its multichannel group.
 - Sends each member a stream with one channel per entry of its `speakers`, carrying their channels in that order. A member with a single speaker MAY instead get a stream with more channels that all carry its channel.
 - Keeps the multichannel group while a member is disconnected or unavailable. When no available member plays a channel of the audio, the server SHOULD either mix that channel into the channels of the other members or send a member the stream it would get outside a multichannel group. For example, while one player of a stereo pair is away, the other plays both channels.
-- Removes a multichannel group by sending every member a `set_multichannel_group` without `multichannel_group`, and removes a single member the same way. A member that misses a change to its multichannel group while disconnected still reports the old values when it comes back, and the server SHOULD then send it the change. A multichannel group whose members do not list `set_multichannel_group` can only be changed on the device.
+- Removes a multichannel group by sending every member a `'set_multichannel_group'` without `multichannel_group`, and removes a single member the same way. A member that misses a change to its multichannel group while disconnected still reports the old values when it comes back, and the server SHOULD then send it the change. A multichannel group whose members do not list `'set_multichannel_group'` can only be changed on the device.
 - Treats members that report different names for the same `id`, such as after a rename one of them missed, as one multichannel group, and MAY show any of these names.
 
 ## Playback Synchronization
@@ -1584,17 +1584,17 @@ A source client uses the same [clock synchronization](#clock-synchronization) me
 The `source@v1_support` object in [`server/hello`](#server--client-serverhello) has this structure:
 
 - `source@v1_support`: object
-  - `supported_codecs`: string[] - non-empty list of codecs the server accepts in `client-stream/start`, each 'opus', 'flac', or 'pcm'; MUST include 'flac' and 'pcm'
+  - `supported_codecs`: string[] - non-empty list of codecs the server accepts in `client-stream/start`, each `'opus'`, `'flac'`, or `'pcm'`; MUST include `'flac'` and `'pcm'`
 
 A source MUST ignore codec identifiers it does not recognize.
 
-Servers MUST accept `flac` and `pcm` input and MAY accept `opus`. A server that supports the `source@v1` role MUST list the codecs it accepts in the [`source@v1_support`](#server--client-serverhello-sourcev1-support-object) object of `server/hello`. A source MUST announce only a listed codec in `client-stream/start` and MUST be able to produce `flac` or `pcm`, so that it shares a codec with every server.
+Servers MUST accept `'flac'` and `'pcm'` input and MAY accept `'opus'`. A server that supports the `source@v1` role MUST list the codecs it accepts in the [`source@v1_support`](#server--client-serverhello-sourcev1-support-object) object of `server/hello`. A source MUST announce only a listed codec in `client-stream/start` and MUST be able to produce `'flac'` or `'pcm'`, so that it shares a codec with every server.
 
-**Note:** Opus is covered by third-party patents. Implementers that ship `opus` in a commercial product are responsible for any license fees that apply; the patent pool does not target open-source software distributed independently from a hardware device.
+**Note:** Opus is covered by third-party patents. Implementers that ship `'opus'` in a commercial product are responsible for any license fees that apply; the patent pool does not target open-source software distributed independently from a hardware device.
 
-A source announces its input format in [`client-stream/start`](#client--server-client-streamstart-source-object); beyond the server's codec list there is no negotiation. Servers MUST accept `flac` and `pcm` at every combination of a `bit_depth` of 16 or 24, 1 or 2 `channels`, and a `sample_rate` of 16000, 44100, or 48000, and MAY accept other formats. A source SHOULD announce a format within this set.
+A source announces its input format in [`client-stream/start`](#client--server-client-streamstart-source-object); beyond the server's codec list there is no negotiation. Servers MUST accept `'flac'` and `'pcm'` at every combination of a `bit_depth` of 16 or 24, 1 or 2 `channels`, and a `sample_rate` of 16000, 44100, or 48000, and MAY accept other formats. A source SHOULD announce a format within this set.
 
-While the source role is active, a server that does not accept an announced format, including one announced to replace the format of an open input stream, MUST send `command: "stop"` with `unsupported_format: true`. A source that receives this `stop` MUST announce a format within this set in later `client-stream/start` messages, or decline the start if it cannot produce one. A server that still wants the input stream SHOULD send `command: "start"` again once it receives the `client-stream/end` that follows this `stop`, and SHOULD NOT do so after a second such `stop`.
+While the source role is active, a server that does not accept an announced format, including one announced to replace the format of an open input stream, MUST send `command: 'stop'` with `unsupported_format: true`. A source that receives this `'stop'` MUST announce a format within this set in later `client-stream/start` messages, or decline the start if it cannot produce one. A server that still wants the input stream SHOULD send `command: 'start'` again once it receives the `client-stream/end` that follows this `'stop'`, and SHOULD NOT do so after a second such `'stop'`.
 
 ### Client → Server: `client/state` source object
 
@@ -1602,7 +1602,7 @@ The `source` object in [`client/state`](#client--server-clientstate) has this st
 
 - `source`: object
   - `signal`: 'present' | 'absent' - whether the source currently has input audio to offer
-  - `supported_commands?`: string[] - commands the source accepts besides `start` and `stop`, subset of: 'set_name'. Absent when it accepts none. Servers MUST ignore entries they do not recognize
+  - `supported_commands?`: string[] - commands the source accepts besides `'start'` and `'stop'`, subset of: `'set_name'`. Absent when it accepts none. Servers MUST ignore entries they do not recognize
   - `name?`: string - name of the input, such as "Record player", [plain text](#definitions). MUST be at most 64 bytes in UTF-8. Absent while the input has no name
 
 ### Server → Client: `server/command` source object
@@ -1610,39 +1610,39 @@ The `source` object in [`client/state`](#client--server-clientstate) has this st
 The `source` object in [`server/command`](#server--client-servercommand) has this structure:
 
 - `source`: object
-  - `command`: 'start' | 'stop' | 'set_name' - `set_name` MUST be listed in `supported_commands` from the latest source state the server received in [`client/state`](#client--server-clientstate-source-object); a `set_name` absent from the client's current `supported_commands` is ignored by the client
-  - `unsupported_format?`: boolean - true if the server does not accept the announced format, only if `command` is `stop`
-  - `name?`: string - new name of the input, [plain text](#definitions) of at most 64 bytes in UTF-8, required if `command` is `set_name`, absent otherwise. An empty string removes the name
+  - `command`: 'start' | 'stop' | 'set_name' - `'set_name'` MUST be listed in `supported_commands` from the latest source state the server received in [`client/state`](#client--server-clientstate-source-object); a `'set_name'` absent from the client's current `supported_commands` is ignored by the client
+  - `unsupported_format?`: boolean - true if the server does not accept the announced format, only if `command` is `'stop'`
+  - `name?`: string - new name of the input, [plain text](#definitions) of at most 64 bytes in UTF-8, required if `command` is `'set_name'`, absent otherwise. An empty string removes the name
 
 #### Source command semantics
 
 - `command` controls whether this source streams to the server:
-  - `start`: server requests the source to open an input stream. The command authorizes at most one opening. The client SHOULD promptly send `client-stream/start` and then send source audio chunks, or decline the start.
-  - `stop`: server requests the source to stop streaming. The client MUST clear any pending start authorization, stop sending source audio chunks and, if its input stream is open, send `client-stream/end`.
+  - `'start'`: server requests the source to open an input stream. The command authorizes at most one opening. The client SHOULD promptly send `client-stream/start` and then send source audio chunks, or decline the start.
+  - `'stop'`: server requests the source to stop streaming. The client MUST clear any pending start authorization, stop sending source audio chunks and, if its input stream is open, send `client-stream/end`.
 
-A `start` received while a start authorization is pending or the input stream is open has no effect: it MUST NOT restart the stream or authorize a later reopening. A `stop` received with no pending start authorization and no open input stream is ignored.
+A `'start'` received while a start authorization is pending or the input stream is open has no effect: it MUST NOT restart the stream or authorize a later reopening. A `'stop'` received with no pending start authorization and no open input stream is ignored.
 
 A client MAY decline a pending start authorization: it clears the authorization and sends `client-stream/end` without opening an input stream. The server treats a `client-stream/end` that lists `source` or omits `roles`, received while no input stream is open, as a decline.
 
-The server MUST NOT send `start` unless the source role is active, `'playback'` is in the connection's [`activities`](#server--client-serveractivate), it has received the source object in the [`client/state`](#client--server-clientstate) update required by that activation, and the latest `client/state` it received reports `available: true`.
+The server MUST NOT send `'start'` unless the source role is active, `'playback'` is in the connection's [`activities`](#server--client-serveractivate), it has received the source object in the [`client/state`](#client--server-clientstate) update required by that activation, and the latest `client/state` it received reports `available: true`.
 
-A client MUST ignore `start` received while it is unavailable or while `'playback'` is not in the connection's `activities`. Becoming available again does not resume streaming without a new `start`.
+A client MUST ignore `'start'` received while it is unavailable or while `'playback'` is not in the connection's `activities`. Becoming available again does not resume streaming without a new `'start'`.
 
-**Input name:** `set_name` names the input, apart from the [`name`](#client--server-clienthello) of the client: a speaker called "Living Room" can have an input called "Record player". The client MUST persist the name across reboots and server reconnections and report it in `name` on each of its connections. A client that holds a [pairing record](#pairing-records) MUST NOT list 'set_name' on an [unpaired session](#definitions), as for the client's [`set_name`](#server--client-servercommand). `set_name` does not start or stop the input stream. A source whose input is fixed, such as an optical input, MAY report a `name` without listing `set_name`.
+**Input name:** `'set_name'` names the input, apart from the [`name`](#client--server-clienthello) of the client: a speaker called "Living Room" can have an input called "Record player". The client MUST persist the name across reboots and server reconnections and report it in `name` on each of its connections. A client that holds a [pairing record](#pairing-records) MUST NOT list `'set_name'` on an [unpaired session](#definitions), as for the client's [`'set_name'`](#server--client-servercommand). `'set_name'` does not start or stop the input stream. A source whose input is fixed, such as an optical input, MAY report a `name` without listing `'set_name'`.
 
 #### Default streaming behavior
 
-The default after the handshake is `stop`: a source MUST NOT stream until it receives `command: "start"` from the server. The server is the only party that initiates streaming. A `client-stream/start` that opens an input stream without a corresponding server `start` is a protocol error: the server MUST close the connection.
+The default after the handshake is `'stop'`: a source MUST NOT stream until it receives `command: 'start'` from the server. The server is the only party that initiates streaming. A `client-stream/start` that opens an input stream without a corresponding server `'start'` is a protocol error: the server MUST close the connection.
 
-Servers MUST NOT treat an otherwise valid `client-stream/start` as unsolicited solely because the corresponding `start` was sent before the server received the preceding `client-stream/end` or availability update. The command may have reached the client after that transition.
+Servers MUST NOT treat an otherwise valid `client-stream/start` as unsolicited solely because the corresponding `'start'` was sent before the server received the preceding `client-stream/end` or availability update. The command may have reached the client after that transition.
 
-Streaming state is per-connection: a previously sent `start` does not survive reconnection, and a server that still wants the stream MUST send `command: "start"` again.
+Streaming state is per-connection: a previously sent `'start'` does not survive reconnection, and a server that still wants the stream MUST send `command: 'start'` again.
 
-A source reports `signal` in [`client/state`](#client--server-clientstate). It sets it from user actions, such as a button or a sharing toggle, from detecting audio on its input, or from both. A source fed by another device through an audio-only connection, such as an analog line-in, SHOULD detect from the input audio whether that device is playing. The server MAY use a change to `present` as a hint to send `command: "start"` and a change to `absent` as a hint to send `command: "stop"`, but the decision is server policy. The first `signal` the server receives after the source role is activated, or after the client reports `available: true` again, counts as a change.
+A source reports `signal` in [`client/state`](#client--server-clientstate). It sets it from user actions, such as a button or a sharing toggle, from detecting audio on its input, or from both. A source fed by another device through an audio-only connection, such as an analog line-in, SHOULD detect from the input audio whether that device is playing. The server MAY use a change to `'present'` as a hint to send `command: 'start'` and a change to `'absent'` as a hint to send `command: 'stop'`, but the decision is server policy. The first `signal` the server receives after the source role is activated, or after the client reports `available: true` again, counts as a change.
 
-When the client receives a [`server/activate`](#server--client-serveractivate) removing `source` from `active_roles` or dropping `'playback'` from `activities`, it MUST clear any pending start authorization, stop sending chunks, and send `client-stream/end` if its input stream is open. After reactivation, the client MUST NOT resume streaming until it receives a new `start`.
+When the client receives a [`server/activate`](#server--client-serveractivate) removing `source` from `active_roles` or dropping `'playback'` from `activities`, it MUST clear any pending start authorization, stop sending chunks, and send `client-stream/end` if its input stream is open. After reactivation, the client MUST NOT resume streaming until it receives a new `'start'`.
 
-A source that becomes unavailable MUST clear any pending start authorization. If its input stream is open, it MUST stop sending source audio chunks and send `client-stream/end` before reporting [`available: false`](#external-source-handling) in `client/state`. The server treats the transition as an implicit `stop`.
+A source that becomes unavailable MUST clear any pending start authorization. If its input stream is open, it MUST stop sending source audio chunks and send `client-stream/end` before reporting [`available: false`](#external-source-handling) in `client/state`. The server treats the transition as an implicit `'stop'`.
 
 ### Client → Server: `client-stream/start` source object
 
@@ -1650,9 +1650,9 @@ The `source` object in [`client-stream/start`](#client--server-client-streamstar
 
 - `source`: object
   - `codec`: 'opus' | 'flac' | 'pcm'
-  - `channels`: integer - number of channels, 1-8; 1 or 2 for `opus`
+  - `channels`: integer - number of channels, 1-8; 1 or 2 for `'opus'`
   - `sample_rate`: integer
-  - `bit_depth`: integer - ignored for `opus`
+  - `bit_depth`: integer - ignored for `'opus'`
   - `codec_header?`: string - codec header encoded as standard Base64, if necessary (e.g., FLAC)
 
 A `client-stream/start` with a `source` object received while an input stream is already open replaces the stream format in place.
@@ -1668,25 +1668,25 @@ A `client-stream/start` with a `source` object received while an input stream is
 - 7: front left, front right, front center, LFE, back center, side left, side right
 - 8: front left, front right, front center, LFE, back left, back right, side left, side right
 
-**PCM Encoding Convention:** For the `pcm` codec, samples are encoded as little-endian signed integers (two's complement). 24-bit samples are packed as 3 bytes per sample.
+**PCM Encoding Convention:** For the `'pcm'` codec, samples are encoded as little-endian signed integers (two's complement). 24-bit samples are packed as 3 bytes per sample.
 
 **Codec framing:** Each binary source audio chunk carries whole codec units; a unit never spans chunks. Per codec:
 
-- `pcm`: any whole number of PCM frames (one frame = one sample across all channels), interleaved by channel, encoded per the convention above. `codec_header` is absent.
-- `flac`: one or more complete FLAC frames. `codec_header` is required and carries the `fLaC` stream marker followed by the STREAMINFO metadata block.
-- `opus`: exactly one Opus packet ([RFC 6716](https://www.rfc-editor.org/rfc/rfc6716)) per chunk, with no container. `codec_header` is absent; the decoder is configured from the announced `sample_rate` and `channels` in `client-stream/start`.
+- `'pcm'`: any whole number of PCM frames (one frame = one sample across all channels), interleaved by channel, encoded per the convention above. `codec_header` is absent.
+- `'flac'`: one or more complete FLAC frames. `codec_header` is required and carries the `fLaC` stream marker followed by the STREAMINFO metadata block.
+- `'opus'`: exactly one Opus packet ([RFC 6716](https://www.rfc-editor.org/rfc/rfc6716)) per chunk, with no container. `codec_header` is absent; the decoder is configured from the announced `sample_rate` and `channels` in `client-stream/start`.
 
 `codec_header` uses standard Base64 ([RFC 4648 section 4](https://www.rfc-editor.org/rfc/rfc4648#section-4), padding included).
 
 ### Client → Server: `client-stream/end` source
 
-A [`client-stream/end`](#client--server-client-streamend) that lists `source` or omits `roles` ends the current input stream. After sending one, the client MUST NOT send another `client-stream/start` with a `source` object until it receives a new server `start`. Source audio MUST NOT resume before that `client-stream/start`.
+A [`client-stream/end`](#client--server-client-streamend) that lists `source` or omits `roles` ends the current input stream. After sending one, the client MUST NOT send another `client-stream/start` with a `source` object until it receives a new server `'start'`. Source audio MUST NOT resume before that `client-stream/start`.
 
 ### Client → Server: Source Audio Chunks (Binary)
 
 Receiving a source audio message without an open input stream, or while the latest [`client/state`](#client--server-clientstate) received by the server reports `available: false`, is a protocol error: the server MUST close the connection. The client's stream lifecycle messages, audio chunks, and availability updates are delivered in send order on the same connection, so network delay cannot move earlier chunks past `client-stream/end` or an availability update.
 
-Clients MUST send `client-stream/start` before the first audio chunk. Sending `command: "stop"`, removing the source role, or dropping `'playback'` does not itself close an input stream at the server. After any of these, the server MUST tolerate otherwise valid in-flight responses to a previously sent `start`, including `client-stream/start` and audio chunks, until it receives `client-stream/end`. It MAY discard audio payloads but MUST process `client-stream/start` and `client-stream/end` in received order.
+Clients MUST send `client-stream/start` before the first audio chunk. Sending `command: 'stop'`, removing the source role, or dropping `'playback'` does not itself close an input stream at the server. After any of these, the server MUST tolerate otherwise valid in-flight responses to a previously sent `'start'`, including `client-stream/start` and audio chunks, until it receives `client-stream/end`. It MAY discard audio payloads but MUST process `client-stream/start` and `client-stream/end` in received order.
 
 - Byte 0: message type `12` (uint8)
 - Bytes 1-8: timestamp (big-endian int64) - server clock time in microseconds when the first sample was captured
@@ -1713,30 +1713,30 @@ Control the group that's playing and switch groups. Only valid from clients whos
 
 - `controller`: object
   - `command`: 'play' | 'pause' | 'stop' | 'next' | 'previous' | 'volume' | 'mute' | 'repeat_off' | 'repeat_one' | 'repeat_all' | 'shuffle' | 'unshuffle' | 'switch' | 'seek' | 'seek_relative' - MUST be one of the values listed in `supported_commands` from the latest controller state the client received in [`server/state`](#server--client-serverstate-controller-object). The server MUST ignore commands absent from its current `supported_commands`
-  - `volume?`: integer - volume range 0-100, only set if `command` is `volume`
-  - `mute?`: boolean - true to mute, false to unmute, only set if `command` is `mute`
-  - `position_ms?`: integer - absolute playback position in milliseconds, range 0 to [`seek_max_ms`](#server--client-serverstate-controller-object), only set if `command` is `seek`
-  - `offset_ms?`: integer - signed offset in milliseconds from the current position (positive forward, negative backward), only set if `command` is `seek_relative`
+  - `volume?`: integer - volume range 0-100, only set if `command` is `'volume'`
+  - `mute?`: boolean - true to mute, false to unmute, only set if `command` is `'mute'`
+  - `position_ms?`: integer - absolute playback position in milliseconds, range 0 to [`seek_max_ms`](#server--client-serverstate-controller-object), only set if `command` is `'seek'`
+  - `offset_ms?`: integer - signed offset in milliseconds from the current position (positive forward, negative backward), only set if `command` is `'seek_relative'`
 
 #### Command behaviour
 
-- 'play' - resume playback from current position. If nothing is currently playing, the server SHOULD resume the group's last playing media. The server SHOULD retain this history across server and client reboots
-- 'pause' - pause playback at current position
-- 'stop' - stop playback and reset position to beginning
-- 'next' - skip to next track, chapter, etc.
-- 'previous' - skip to previous track, chapter, restart current, etc.
-- 'volume' - set group volume (requires `volume` parameter)
-- 'mute' - set group mute state (requires `mute` parameter)
-- 'repeat_off' - disable repeat mode
-- 'repeat_one' - repeat the current track continuously
-- 'repeat_all' - repeat all tracks continuously
-- 'shuffle' - randomize playback order
-- 'unshuffle' - restore original playback order
-- 'switch' - move this client to the next group in a predefined cycle as described [below](#switch-command-cycle)
-- 'seek' - seek to an absolute position. The client MUST include `position_ms`; the server MUST ignore the command if `position_ms` is outside the range 0 to `seek_max_ms`
-- 'seek_relative' - seek by an offset from the current position. The client MUST include `offset_ms`; the server applies it on a best-effort basis and MUST clamp the result to the seekable range
+- `'play'` - resume playback from current position. If nothing is currently playing, the server SHOULD resume the group's last playing media. The server SHOULD retain this history across server and client reboots
+- `'pause'` - pause playback at current position
+- `'stop'` - stop playback and reset position to beginning
+- `'next'` - skip to next track, chapter, etc.
+- `'previous'` - skip to previous track, chapter, restart current, etc.
+- `'volume'` - set group volume (requires `volume` parameter)
+- `'mute'` - set group mute state (requires `mute` parameter)
+- `'repeat_off'` - disable repeat mode
+- `'repeat_one'` - repeat the current track continuously
+- `'repeat_all'` - repeat all tracks continuously
+- `'shuffle'` - randomize playback order
+- `'unshuffle'` - restore original playback order
+- `'switch'` - move this client to the next group in a predefined cycle as described [below](#switch-command-cycle)
+- `'seek'` - seek to an absolute position. The client MUST include `position_ms`; the server MUST ignore the command if `position_ms` is outside the range 0 to `seek_max_ms`
+- `'seek_relative'` - seek by an offset from the current position. The client MUST include `offset_ms`; the server applies it on a best-effort basis and MUST clamp the result to the seekable range
 
-**Setting group volume:** When setting group volume via the 'volume' command, the server MUST apply the following algorithm to the players in the group that support the `volume` command, preserving relative volume levels while achieving the requested volume as closely as player boundaries allow. Players without volume support are excluded and receive no volume command:
+**Setting group volume:** When setting group volume via the `'volume'` command, the server MUST apply the following algorithm to the players in the group that support the `'volume'` command, preserving relative volume levels while achieving the requested volume as closely as player boundaries allow. Players without volume support are excluded and receive no volume command:
 
 1. Calculate the delta: `delta = requested_volume - current_group_volume` (where current group volume is the average of their volumes)
 2. Apply the delta to each player's volume
@@ -1754,11 +1754,11 @@ The loop only computes the final per-player volumes; once it completes, the serv
 
 This ensures that when setting group volume to 100%, all players will reach 100% if possible, and the final group volume matches the requested volume as closely as player boundaries and rounding allow.
 
-**Setting group mute:** When setting group mute via the 'mute' command, the server applies the mute state to each player in the group that supports the `mute` command. Group volume changes do not affect any player's `muted` state (see the [player role](#player-messages)).
+**Setting group mute:** When setting group mute via the `'mute'` command, the server applies the mute state to each player in the group that supports the `'mute'` command. Group volume changes do not affect any player's `muted` state (see the [player role](#player-messages)).
 
 #### Switch command cycle
 
-**Previous group priority:** If the client is still in the solo group it was moved to on becoming unavailable (`available: false`) or on sending [`client/leave`](#client--server-clientleave), the `switch` command prioritizes rejoining the previous group.
+**Previous group priority:** If the client is still in the solo group it was moved to on becoming unavailable (`available: false`) or on sending [`client/leave`](#client--server-clientleave), the `'switch'` command prioritizes rejoining the previous group.
 
 For clients **with** the `player` role, the cycle includes:
 1. Multi-client groups that are currently playing
@@ -1774,16 +1774,16 @@ For clients **without** the `player` role, the cycle includes:
 The `controller` object in [`server/state`](#server--client-serverstate) has this structure:
 
 - `controller`: object
-  - `supported_commands`: string[] - subset of: 'play' | 'pause' | 'stop' | 'next' | 'previous' | 'volume' | 'mute' | 'repeat_off' | 'repeat_one' | 'repeat_all' | 'shuffle' | 'unshuffle' | 'switch' | 'seek' | 'seek_relative'. Clients MUST ignore entries they do not recognize
+  - `supported_commands`: string[] - subset of: `'play'` | `'pause'` | `'stop'` | `'next'` | `'previous'` | `'volume'` | `'mute'` | `'repeat_off'` | `'repeat_one'` | `'repeat_all'` | `'shuffle'` | `'unshuffle'` | `'switch'` | `'seek'` | `'seek_relative'`. Clients MUST ignore entries they do not recognize
   - `volume`: integer - volume of the whole group, range 0-100
   - `muted`: boolean - mute state of the whole group
-  - `repeat`: 'off' | 'one' | 'all' - repeat mode: 'off' = no repeat, 'one' = repeat current track, 'all' = repeat all tracks (in the queue, playlist, etc.)
+  - `repeat`: 'off' | 'one' | 'all' - repeat mode: `'off'` = no repeat, `'one'` = repeat current track, `'all'` = repeat all tracks (in the queue, playlist, etc.)
   - `shuffle`: boolean - shuffle mode enabled/disabled
-  - `seek_max_ms?`: integer - maximum absolute position in milliseconds a 'seek' may target (e.g., the end of the current track). The server MUST include this when 'seek' is in `supported_commands`, and MUST omit 'seek' when the seekable range is unknown (e.g., live streams); 'seek_relative' MAY still be offered
+  - `seek_max_ms?`: integer - maximum absolute position in milliseconds a `'seek'` may target (e.g., the end of the current track). The server MUST include this when `'seek'` is in `supported_commands`, and MUST omit `'seek'` when the seekable range is unknown (e.g., live streams); `'seek_relative'` MAY still be offered
 
-**Reading group volume:** Reported group volume is the average of the volumes of players in the group that support the `volume` command, rounded to an integer. Players without volume support are excluded from the calculation. If no player in the group supports `volume`, group volume is reported as 100 and `'volume'` is dropped from the controller `supported_commands`. A player MAY change its [`supported_commands`](#client--server-clientstate-player-object) mid-session, so the server recomputes both the group volume and the controller `supported_commands` whenever a player's volume support changes.
+**Reading group volume:** Reported group volume is the average of the volumes of players in the group that support the `'volume'` command, rounded to an integer. Players without volume support are excluded from the calculation. If no player in the group supports `'volume'`, group volume is reported as 100 and `'volume'` is dropped from the controller `supported_commands`. A player MAY change its [`supported_commands`](#client--server-clientstate-player-object) mid-session, so the server recomputes both the group volume and the controller `supported_commands` whenever a player's volume support changes.
 
-**Reading group mute:** Group mute is `true` only when all mute-supporting players in the group are muted. Players without mute support are excluded. If some supporting players are muted and others are not, group mute is `false`. If no player in the group supports `mute`, group mute is reported as `false` and `'mute'` is dropped from the controller `supported_commands`. The server recomputes group mute and the controller `supported_commands` the same way when a player's mute support changes.
+**Reading group mute:** Group mute is `true` only when all mute-supporting players in the group are muted. Players without mute support are excluded. If some supporting players are muted and others are not, group mute is `false`. If no player in the group supports `'mute'`, group mute is reported as `false` and `'mute'` is dropped from the controller `supported_commands`. The server recomputes group mute and the controller `supported_commands` the same way when a player's mute support changes.
 
 ## Metadata messages
 This section describes messages specific to clients with the `metadata` role, which handle display of track information and playback progress. Metadata clients receive state updates with track details.
@@ -1855,7 +1855,7 @@ The `channels` array is positional from channel 0 (length 1-4). A channel index 
 
 **Note:** Clients can use 1-4 independent artwork channels depending on their display capabilities. Channel 0 uses binary message type 8, channel 1 uses type 9, etc.
 
-Servers MUST support 'jpeg' and 'png'.
+Servers MUST support `'jpeg'` and `'png'`.
 
 Servers MUST support channels up to 512 pixels in both `width` and `height`. For a channel larger than it supports, the server uses the largest size it supports with the declared aspect ratio, rounded to whole pixels and at least 1 pixel per side.
 
@@ -1863,7 +1863,7 @@ The server MUST deliver each image at exactly the `width` by `height` its [`stre
 
 When a channel's stream configuration changes while an `artwork` stream is active, the server responds with a [`stream/start`](#server--client-streamstart) carrying the new configuration, followed by immediate artwork updates through binary messages for the channels whose configuration changed and whose new `source` is not `'none'`.
 
-**None source:** If a channel has `source` set to `none`, the server will not send any artwork data for that channel. This allows clients to disable and enable specific channels on the fly without needing to re-establish the WebSocket connection (useful for dynamic display layouts).
+**None source:** If a channel has `source` set to `'none'`, the server will not send any artwork data for that channel. This allows clients to disable and enable specific channels on the fly without needing to re-establish the WebSocket connection (useful for dynamic display layouts).
 
 ### Server → Client: `stream/start` artwork object
 
@@ -1933,11 +1933,11 @@ To cancel a scheduled image, send a cancel message. A new future-timestamped ima
 ## Visualizer messages
 This section describes messages specific to clients with the `visualizer` role, which create visual representations of the audio being played. Visualizer clients receive audio analysis data computed from the audio currently playing in the group.
 
-Each visualizer binary message carries exactly one frame. The server emits messages in non-decreasing timestamp order so clients can process them in arrival order. Types the server cannot stream are silently omitted from the set echoed in [`stream/start`](#server--client-streamstart-visualizer-object). `beat` and `peak` are event-driven; all other types are periodic. `rate_max` applies only to periodic types.
+Each visualizer binary message carries exactly one frame. The server emits messages in non-decreasing timestamp order so clients can process them in arrival order. Types the server cannot stream are silently omitted from the set echoed in [`stream/start`](#server--client-streamstart-visualizer-object). `'beat'` and `'peak'` are event-driven; all other types are periodic. `rate_max` applies only to periodic types.
 
 Timestamps MAY decrease only after [`stream/clear`](#server--client-streamclear-visualizer) or when starting a new stream. Updating an existing stream with `stream/start` does not allow timestamps to decrease.
 
-**`beat` vs `peak`:** `beat` is a musical pulse derived from tempo/beat tracking, landing on the rhythmic grid with downbeats marking bar starts. Accurate beat detection often relies on offline analysis (e.g. neural beat trackers); servers without such analysis omit the type. `peak` is an energy onset detected live from the audio stream and fires on any transient (drum hits, cymbal crashes, attacks), independent of the rhythmic grid. A `beat` and a `peak` can fire on the same hit, or a `peak` can fire mid-bar with no `beat`.
+**`'beat'` vs `'peak'`:** `'beat'` is a musical pulse derived from tempo/beat tracking, landing on the rhythmic grid with downbeats marking bar starts. Accurate beat detection often relies on offline analysis (e.g. neural beat trackers); servers without such analysis omit the type. `'peak'` is an energy onset detected live from the audio stream and fires on any transient (drum hits, cymbal crashes, attacks), independent of the rhythmic grid. A `'beat'` and a `'peak'` can fire on the same hit, or a `'peak'` can fire mid-bar with no `'beat'`.
 
 ### Client → Server: `client/hello` visualizer@v1 support object
 
@@ -1955,11 +1955,11 @@ The requested data types, frame-rate cap, and spectrum configuration are dynamic
 The `visualizer` object in [`client/state`](#client--server-clientstate) has this structure:
 
 - `visualizer`: object
-  - `types`: string[] - visualization data types requested by the client: 'beat', 'loudness', 'f_peak', 'peak', 'spectrum'. MAY be empty to request no visualization data. Servers MUST ignore types they do not recognize
-  - `rate_max`: positive integer - maximum periodic visualization frames per second per type (applies independently to `loudness`, `f_peak`, `spectrum`). Does not apply to `beat` or `peak` events.
-  - `spectrum?`: object - spectrum configuration, required if `types` includes 'spectrum'
+  - `types`: string[] - visualization data types requested by the client: `'beat'`, `'loudness'`, `'f_peak'`, `'peak'`, `'spectrum'`. MAY be empty to request no visualization data. Servers MUST ignore types they do not recognize
+  - `rate_max`: positive integer - maximum periodic visualization frames per second per type (applies independently to `'loudness'`, `'f_peak'`, `'spectrum'`). Does not apply to `'beat'` or `'peak'` events.
+  - `spectrum?`: object - spectrum configuration, required if `types` includes `'spectrum'`
     - `n_disp_bins`: integer - number of display bins (i.e. bars on a graphical equalizer)
-    - `scale`: 'mel' | 'log' | 'lin' - mapping from FFT frequencies to display bins. 'mel' uses the HTK mel formula (`m = 2595 * log10(1 + f/700)`), 'log' uses base-10 logarithm of frequency, 'lin' uses linear frequency spacing
+    - `scale`: 'mel' | 'log' | 'lin' - mapping from FFT frequencies to display bins. `'mel'` uses the HTK mel formula (`m = 2595 * log10(1 + f/700)`), `'log'` uses base-10 logarithm of frequency, `'lin'` uses linear frequency spacing
     - `f_min`: integer - lowest frequency in Hz to bin
     - `f_max`: integer - highest frequency in Hz to bin
 
@@ -1974,8 +1974,8 @@ The `visualizer` object in [`stream/start`](#server--client-streamstart) has thi
 - `visualizer`: object
   - `types`: string[] - visualization data types the server will stream. MUST be a subset of the types the client requested in its current [`client/state`](#client--server-clientstate-visualizer-object)
   - `rate_max`: integer - periodic frames per second per type the server will emit. MUST NOT exceed the client's requested `rate_max`
-  - `tracks_downbeats?`: boolean - required if `types` includes 'beat', absent otherwise. True if the server's beat tracker also identifies bar starts (downbeats). When false, the downbeat flag on `beat` messages is always 0
-  - `spectrum?`: object - spectrum configuration, only if `types` includes 'spectrum'. MUST match the client's current requested configuration
+  - `tracks_downbeats?`: boolean - required if `types` includes `'beat'`, absent otherwise. True if the server's beat tracker also identifies bar starts (downbeats). When false, the downbeat flag on `beat` messages is always 0
+  - `spectrum?`: object - spectrum configuration, only if `types` includes `'spectrum'`. MUST match the client's current requested configuration
     - `n_disp_bins`: integer - number of display bins
     - `scale`: 'mel' | 'log' | 'lin' - mapping from FFT frequencies to display bins
     - `f_min`: integer - lowest frequency in Hz
