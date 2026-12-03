@@ -266,7 +266,7 @@ Sent by the server in place of [`server/init`](#server--client-serverinit) when 
 First message sent by the server after the initial Noise handshake completes. Sent once per connection as an encrypted message (binary message, message type `0`).
 
 - `name`: string - friendly name of the server, [plain text](README.md#definitions). MUST be at most 64 bytes in UTF-8
-- `languages?`: string[] - list of 1-8 [BCP 47](https://www.rfc-editor.org/info/bcp47) language tags of at most 35 bytes each, in descending operator preference (e.g. `["ca", "es", "en"]`) - a hint about the languages the operator understands, informing any operator-facing output
+- `languages?`: string[] - list of 1-8 [BCP 47](https://www.rfc-editor.org/info/bcp47) language tags in descending operator preference (e.g. `["ca", "es", "en"]`) - a hint about the languages the operator understands, informing any operator-facing output. Each tag MUST be at most 35 bytes in UTF-8
 - `source@v1_support?`: object - required if the server supports the `source@v1` role, absent otherwise ([see server-side source@v1 support object details](roles/source/v1.md#server--client-serverhello-sourcev1-support-object))
 
 ### Client → Server: `client/hello`
@@ -467,7 +467,7 @@ Server sends commands to the client. Contains a client-level command object and 
 
 - `client?`: object - a client-level command
   - `command`: 'set_name' - MUST be listed in `supported_commands` from the latest `client` object the server received in [`client/state`](#client--server-clientstate); commands absent from the client's current `supported_commands` are ignored by the client
-  - `name?`: string - new friendly name of the client, [plain text](README.md#definitions) of at most 64 bytes in UTF-8, required if `command` is `'set_name'`, absent otherwise
+  - `name?`: string - new friendly name of the client, [plain text](README.md#definitions), required if `command` is `'set_name'`, absent otherwise. MUST be at most 64 bytes in UTF-8
 - `player?`: object - only if the `player` role is active ([see player command object details](roles/player/v1.md#server--client-servercommand-player-object))
 - `source?`: object - only if the `source` role is active ([see source command object details](roles/source/v1.md#server--client-servercommand-source-object))
 

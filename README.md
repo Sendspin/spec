@@ -593,7 +593,7 @@ Sent by the server in place of [`server/init`](#server--client-serverinit) when 
 First message sent by the server after the initial Noise handshake completes. Sent once per connection as an encrypted message (binary message, message type `0`).
 
 - `name`: string - friendly name of the server, [plain text](#definitions). MUST be at most 64 bytes in UTF-8
-- `languages?`: string[] - list of 1-8 [BCP 47](https://www.rfc-editor.org/info/bcp47) language tags of at most 35 bytes each, in descending operator preference (e.g. `["ca", "es", "en"]`) - a hint about the languages the operator understands, informing any operator-facing output
+- `languages?`: string[] - list of 1-8 [BCP 47](https://www.rfc-editor.org/info/bcp47) language tags in descending operator preference (e.g. `["ca", "es", "en"]`) - a hint about the languages the operator understands, informing any operator-facing output. Each tag MUST be at most 35 bytes in UTF-8
 - `source@v1_support?`: object - required if the server supports the `source@v1` role, absent otherwise ([see server-side source@v1 support object details](#server--client-serverhello-sourcev1-support-object))
 
 ### Client → Server: `client/hello`
@@ -794,7 +794,7 @@ Server sends commands to the client. Contains a client-level command object and 
 
 - `client?`: object - a client-level command
   - `command`: 'set_name' - MUST be listed in `supported_commands` from the latest `client` object the server received in [`client/state`](#client--server-clientstate); commands absent from the client's current `supported_commands` are ignored by the client
-  - `name?`: string - new friendly name of the client, [plain text](#definitions) of at most 64 bytes in UTF-8, required if `command` is `'set_name'`, absent otherwise
+  - `name?`: string - new friendly name of the client, [plain text](#definitions), required if `command` is `'set_name'`, absent otherwise. MUST be at most 64 bytes in UTF-8
 - `player?`: object - only if the `player` role is active ([see player command object details](#server--client-servercommand-player-object))
 - `source?`: object - only if the `source` role is active ([see source command object details](#server--client-servercommand-source-object))
 
@@ -1260,7 +1260,7 @@ The pairing messages below are listed in the order they appear in the Dynamic Pa
 Reports that the client is holding back the selected attempt: no [pairing window](#pairing-window) is open, or the open one is exhausted. Sent immediately on receiving such a pairing [`server/activate`](#server--client-serveractivate); [`client/pair-init`](#client--server-clientpair-init) follows once the client is ready. Does not start the [attempt](#entering-and-leaving-pairing) or its timeout. The server SHOULD surface the pending state and any `message` to the operator and apply its own timeout (see [Entering and leaving pairing](#entering-and-leaving-pairing)).
 
 - `pairing_index`: integer - see [Pairing index](#messages)
-- `message?`: string - a short [plain text](#definitions) sentence for the operator, at most 200 bytes in UTF-8, such as what to do to proceed, preferably in one of the server's [`languages`](#server--client-serverhello). It comes from an unauthenticated peer: the server shows it attributed to the device
+- `message?`: string - a short [plain text](#definitions) sentence for the operator, such as what to do to proceed, preferably in one of the server's [`languages`](#server--client-serverhello). MUST be at most 200 bytes in UTF-8. It comes from an unauthenticated peer: the server shows it attributed to the device
 
 #### Client → Server: `client/pair-init`
 
@@ -1612,7 +1612,7 @@ The `source` object in [`server/command`](#server--client-servercommand) has thi
 - `source`: object
   - `command`: 'start' | 'stop' | 'set_name' - `'set_name'` MUST be listed in `supported_commands` from the latest source state the server received in [`client/state`](#client--server-clientstate-source-object); a `'set_name'` absent from the client's current `supported_commands` is ignored by the client
   - `unsupported_format?`: boolean - true if the server does not accept the announced format, only if `command` is `'stop'`
-  - `name?`: string - new name of the input, [plain text](#definitions) of at most 64 bytes in UTF-8, required if `command` is `'set_name'`, absent otherwise. An empty string removes the name
+  - `name?`: string - new name of the input, [plain text](#definitions), required if `command` is `'set_name'`, absent otherwise. MUST be at most 64 bytes in UTF-8. An empty string removes the name
 
 #### Source command semantics
 
