@@ -1979,7 +1979,7 @@ Servers SHOULD check for an onset at least every 20 ms, as follows:
 1. Measure the energy of about 40 ms of audio, without A-weighting.
 2. Take the rise: how far that energy is above its average over about the preceding 300 ms, in dB.
 3. Send a `peak` when the rise passes about 2 dB, but not within about 80 ms of the previous `peak`.
-4. Set `strength` from the rise: 1 at about 2 dB, growing to 255 at about 9 dB.
+4. Set `strength` from the ratio of that energy to its average: 1 at a ratio of about 1.6 (about 2 dB), growing linearly with the ratio to 255 at about 7.6 (about 9 dB).
 
 ## Color messages
 This section describes messages specific to clients with the `color` role, which receive colors derived from the current audio. Colors may be extracted from album artwork, provided by the music source, or manually programmed by the server.
