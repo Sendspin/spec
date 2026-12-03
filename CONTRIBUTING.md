@@ -37,7 +37,19 @@ Formatting rules, such as how to write a field line or a heading, are in [STYLE.
 - **Edit the source files, never `README.md`.** `README.md` is generated; the pre-commit hook regenerates it and blocks direct edits.
 - **Every heading needs a unique anchor.** The build fails on two headings that produce the same anchor, and on a link to an anchor with no matching heading.
 - **Use one canonical name per term.** Where the Definitions section defines a term, body text uses exactly that name - not a synonym or a prefixed variant, unless the prefix disambiguates (`Sendspin client`, where the WebSocket client is a different thing). Prose names agree with the wire identifiers they describe.
+- **Keep clients simple.** The server sees the whole system and makes the decisions. Prefer a design that puts logic on the server over one that puts it on every client.
+- **Consider security and user experience in every change.** A pull request that trades one for the other says so.
+- **Keep implementation advice in the implementation guide.** The spec states what an implementation does. How to build it, including user experience such as pairing screens, goes in the [implementation guide](https://www.sendspin-audio.com/build/guide/), whose source is https://github.com/Sendspin/sendspin-audio.com.
+- **Keep the protocol minimal.** Specify only what independent clients and servers need to work together. Server policy, content sourcing and user interfaces stay out of the spec.
+- **Rely on the general rules for unknown values.** The forward compatibility and out-of-range rules in [messaging.md](messaging.md) already cover unknown fields and values. A new field adds its own rule only when the general one doesn't fit.
+- **Keep the reason out of the rule.** Body text states what an implementation does. Why a rule exists goes in the pull request description.
+- **Prefer the smallest change.** Before proposing a rule, quote the existing rules that touch the case in the pull request, and prefer extending one of them over adding a new one. Drop sentences an existing rule already implies, and check that no new sentence contradicts its neighbors.
+- **Leave per-connection scope implied.** Do not add "on the same connection" to a rule.
 - **`**Note:**` blocks are non-normative.** Requirements, whether or not they use uppercase BCP 14 keywords, belong in body text. A note must read as a comment the reader can skip.
+
+## Pull requests
+
+A pull request that changes behavior ends its description with a "Breaking changes" section. It says whether clients, servers or both must update, and which first.
 
 ## Pre-commit hook
 
