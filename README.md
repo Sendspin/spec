@@ -257,7 +257,7 @@ The client picks one suite and announces it in [`client/init`](#client--server-c
 
 The `client_id` and `server_id` fields are the base64url-encoded (no padding) Curve25519 public keys of the client and server respectively, 43 characters each. These keys serve both as routing/persistence identifiers and as the static keys used in the Noise handshake. The private keys MUST be drawn from a [CSPRNG](#definitions) per device and MUST NOT be a fixed default shared across devices.
 
-**Key rotation.** Each side's static keypair is intended to be long-lived; the identifier is the pubkey, so rotating the keypair changes the identity. A server that rotates its static keypair (e.g., reprovisioned hardware, migrated host, lost private key) appears to clients as a different server. Operators who want to preserve identity across server moves must preserve the server's static private key (e.g., as part of the server's backup/restore set).
+**Key rotation.** Each side's static keypair is intended to be long-lived; the identifier is the public key, so rotating the keypair changes the identity. A server that rotates its static keypair (e.g., reprovisioned hardware, migrated host, lost private key) appears to clients as a different server. Operators who want to preserve identity across server moves must preserve the server's static private key (e.g., as part of the server's backup/restore set).
 
 ### Pre-Shared Key
 
@@ -271,7 +271,7 @@ psk_id = base64url(SHA-256("sendspin-psk-id-v1" || PSK))
 
 The label is the UTF-8 byte sequence of the literal characters shown (no NUL terminator, no surrounding quotes); `||` denotes byte concatenation. The same formula applies to all three PSK categories (long-term, pairing, Sentinel); the client stores each of its PSKs tagged with its category. `psk_category` declares which category the server is using the referenced PSK as - `'lt'` (long-term), `'pr'` (pairing), or `'sn'` (Sentinel) - so a match binds both sides to the same category, which determines how to proceed. The single handshake pattern (`KKpsk2`) is used in all three cases; only the PSK input differs.
 
-The **Sentinel PSK** is a published constant used as the PSK input whenever no other PSK applies. It provides no authentication on its own (its value is public); authentication, when needed, is established later during [Pairing](#pairing). The sentinel value is:
+The **Sentinel PSK** is a published constant used as the PSK input whenever no other PSK applies. It provides no authentication on its own (its value is public); authentication, when needed, is established later during [Pairing](#pairing). The Sentinel value is:
 
 ```
 Sentinel PSK = SHA-256("sendspin-sentinel-psk-v1")
@@ -291,7 +291,7 @@ Each [long-term PSK](#definitions) is persisted in a [pairing record](#pairing-r
 
 ### Sentinel Fallback
 
-A `psk_id` lookup miss means the server referenced a credential the client cannot use: the client lost its pairing record (e.g., a [Factory Reset](#definitions), [eviction](#pairing-records), or storage failure), an interrupted [pairing finalize](#server--client-serverpair-finalize) left the client without the record the server persisted, or the client holds the referenced PSK under a different category than the declared `psk_category`. On a lookup miss in the initial handshake the client completes the second handshake message with the Sentinel PSK instead of failing. The fallback applies only there: a miss during a [re-handshake](#re-handshake), and a failed stored-pubkey post-match check (a misbinding, not a miss), fail the handshake as before.
+A `psk_id` lookup miss means the server referenced a credential the client cannot use: the client lost its pairing record (e.g., a [Factory Reset](#definitions), [eviction](#pairing-records), or storage failure), an interrupted [pairing finalize](#server--client-serverpair-finalize) left the client without the record the server persisted, or the client holds the referenced PSK under a different category than the declared `psk_category`. On a lookup miss in the initial handshake the client completes the second handshake message with the Sentinel PSK instead of failing. The fallback applies only there: a miss during a [re-handshake](#re-handshake), and a failed stored-public-key post-match check (a misbinding, not a miss), fail the handshake as before.
 
 The server verifies the second handshake message against the PSK its first message referenced. If that fails and the referenced PSK was not the Sentinel, it verifies the same message against the Sentinel PSK before treating the handshake as failed. A second message that validates under the Sentinel is an authenticated **credential-mismatch signal**: the handshake authenticates the client's static key, so the signal proves its holder could not use the referenced PSK. The signal alone MUST NOT cause either side to remove or replace a record.
 
@@ -444,7 +444,7 @@ The [ignore rules](#communication) also apply to fragmented messages. If the rec
 
 Clients send `client/time` messages to maintain an accurate mapping between their clock and the server's clock. Clients MUST send them in bursts, sending each message after the reply to the previous one arrives. When a reply does not arrive within a timeout the client chooses, the burst ends there. A burst is **valid** when it has at least 8 messages and none of its replies timed out. Clients MUST feed the filter only from valid bursts, and from each only its measurement with the lowest [`max_error`](#time-filter) above 0. Consecutive bursts MUST start no more than 10 seconds apart. Servers MUST NOT close the connection solely because a client's bursts break these rules. A server MAY drop a `client/time` request while its reply to an earlier `client/time` is still waiting to be sent.
 
-Binary audio messages contain timestamps in the server's time domain indicating when the audio should be played. Clients MUST use the [time filter](#time-filter) algorithm to translate server timestamps to their local clock for synchronized playback. The time filter is a two-dimensional Kalman filter that tracks both clock offset and drift. The [time-filter](https://github.com/Sendspin/time-filter) repository has a C++ reference implementation.
+Binary audio chunks contain timestamps in the server's time domain indicating when the audio should be played. Clients MUST use the [time filter](#time-filter) algorithm to translate server timestamps to their local clock for synchronized playback. The time filter is a two-dimensional Kalman filter that tracks both clock offset and drift. The [time-filter](https://github.com/Sendspin/time-filter) repository has a C++ reference implementation.
 
 Each [`server/time`](#server--client-servertime) response provides the four timestamps needed by the filter: the client's transmitted timestamp, the server's received timestamp, the server's transmitted timestamp, and the client's receive time (see [Receive timestamps](#receive-timestamps)). Clients feed these into the [time filter update](#time-filter-update) and use [`compute_client_time`](#time-conversion) to convert server timestamps to local clock values for playback scheduling.
 
@@ -904,7 +904,7 @@ Upon receiving this message, the server SHOULD initiate the disconnect.
   - `'another_server'` - the client is switching to a different server. A client that leaves one server for another MUST send this reason to the server it is leaving. The server SHOULD NOT auto-reconnect but SHOULD show the client as available for future playback
   - `'shutdown'` - the client is shutting down. When the device is powering off or otherwise going offline and no more specific reason applies, clients SHOULD send this reason. The server SHOULD auto-reconnect
   - `'restart'` - the client is restarting and will reconnect. The server SHOULD auto-reconnect
-  - `'user_request'` - user explicitly requested to disconnect from this server. The server SHOULD NOT auto-reconnect
+  - `'user_request'` - operator explicitly requested to disconnect from this server. The server SHOULD NOT auto-reconnect
   - `'unauthorized'` - the server declared an activity set or `active_roles` the client is not authorized for (see [`server/activate`](#server--client-serveractivate)). The server SHOULD NOT auto-reconnect with the same activity set
   - `'pairing_required'` - the client refused, or no longer admits, an [unpaired access](#unpaired-access) connection because it does not have unpaired access enabled. The server SHOULD NOT auto-reconnect without pairing first
   - `'concurrent_attempt'` - the client refused the connection under the [multiple-server admission rules](#multiple-servers-server-initiated). The server MAY retry later
@@ -1449,16 +1449,16 @@ When the message carries `from_timestamp`, clients MUST instead discard only the
 
 ### Server → Client: Audio Chunks (Binary)
 
-Servers MUST NOT send audio messages outside an active player stream.
+Servers MUST NOT send audio chunks outside an active player stream.
 
 During an active stream, unavailable clients SHOULD discard otherwise valid audio data and MUST NOT close solely for its arrival.
 
 - Byte 0: message type `4` (uint8)
 - Bytes 1-8: timestamp (big-endian int64) - server clock time in microseconds when the first sample should be output
 - Bytes 9-12: send_ahead (big-endian uint32) - microseconds from the server's transmission of this message to `timestamp`
-- Rest of bytes: encoded audio frame
+- Rest of bytes: encoded audio
 
-An audio message shorter than 13 bytes is a protocol error: the client MUST close the connection.
+An audio chunk shorter than 13 bytes is a protocol error: the client MUST close the connection.
 
 The timestamp indicates when the first audio sample in this chunk should be output. Clients MUST translate this server timestamp to their local clock using the [time filter](#clock-synchronization), subtracting their [`output_delay_ms`](#client--server-clientstate-player-object) from the timestamp. Clients SHOULD compensate for any known processing delays (e.g., DAC latency, audio buffer delays) by accounting for these delays when submitting audio to the hardware.
 
@@ -1468,7 +1468,7 @@ The timestamp indicates when the first audio sample in this chunk should be outp
 
 ## Multichannel Groups
 
-A [multichannel group](#definitions) is stored on each of its members, so every server can find it without the user setting it up again. A server stores it with `'set_multichannel_group'`, which replaces the stored multichannel group as a whole, or removes it when the command carries no `multichannel_group`. The client MUST persist its multichannel group across reboots and server reconnections and report it in [`multichannel_group`](#client--server-clientstate-player-object). When servers disagree, the last `'set_multichannel_group'` the client received wins.
+A [multichannel group](#definitions) is stored on each of its members, so every server can find it without the operator setting it up again. A server stores it with `'set_multichannel_group'`, which replaces the stored multichannel group as a whole, or removes it when the command carries no `multichannel_group`. The client MUST persist its multichannel group across reboots and server reconnections and report it in [`multichannel_group`](#client--server-clientstate-player-object). When servers disagree, the last `'set_multichannel_group'` the client received wins.
 
 A multichannel group does not change what the client plays. The client plays the stream the server sends, as any player, and MUST NOT select or remap channels itself.
 
@@ -1490,7 +1490,7 @@ Several speakers MAY play the same channel, such as two subwoofers. A `channel` 
 **Server behavior:** A server MAY ignore multichannel groups and use each player on its own. A server that uses them:
 
 - Forms a multichannel group only from players that list `'set_multichannel_group'` in `supported_commands`, and gives a player more than one speaker only when its `supported_formats` include a format with that many channels. It draws a new `id` and sends `'set_multichannel_group'` to every member. The `id` stays the same while the multichannel group exists, also when its name, members or channels change.
-- Treats the players that report the same `id` as one multichannel group, including one that another server formed or that was set up on the players. It uses the reported values and does not ask the user to set up the multichannel group again.
+- Treats the players that report the same `id` as one multichannel group, including one that another server formed or that was set up on the players. It uses the reported values and does not ask the operator to set up the multichannel group again.
 - Plays to a multichannel group by putting its available members in one [group](#definitions). Leaving that group, through `available: false`, `client/leave` or `'switch'`, follows the same rules as for any client and does not remove a member from its multichannel group.
 - Sends each member a stream with one channel per entry of its `speakers`, carrying their channels in that order. A member with a single speaker MAY instead get a stream with more channels that all carry its channel.
 - Keeps the multichannel group while a member is disconnected or unavailable. When no available member plays a channel of the audio, the server SHOULD either mix that channel into the channels of the other members or send a member the stream it would get outside a multichannel group. For example, while one player of a stereo pair is away, the other plays both channels.
@@ -1510,7 +1510,7 @@ This section defines rules that require all implementations to provide a good ex
 
 ### Sync Accuracy
 
-Sync accuracy is measured at the audio output, against what the time-filter predicts the local time should be (not against the true server clock). Use of the [time-filter](#clock-synchronization) is required to meet these minimum standards. The error is the absolute difference between when a sample actually plays in the client's local clock and the local time the time-filter predicts for that sample's server timestamp, minus the configured [`output_delay_ms`](#client--server-clientstate-player-object).
+Sync accuracy is measured at the audio output, against what the time filter predicts the local time should be (not against the true server clock). Use of the [time filter](#clock-synchronization) is required to meet these minimum standards. The error is the absolute difference between when a sample actually plays in the client's local clock and the local time the time filter predicts for that sample's server timestamp, minus the configured [`output_delay_ms`](#client--server-clientstate-player-object).
 
 Each client is responsible for maintaining its own synchronization with the server's timestamps.
 
@@ -1558,7 +1558,7 @@ The player renders decoded frames at their server timestamps translated to local
 
 **Soft correction.** Per decoded chunk:
 
-1. Measure the time error between when the chunk is scheduled to play (its server timestamp via the time-filter) and where the renderer will reach it in the output buffer.
+1. Measure the time error between when the chunk is scheduled to play (its server timestamp via the time filter) and where the renderer will reach it in the output buffer.
 2. If the absolute error is below the dead band (~100 µs), output the chunk unchanged.
 3. Otherwise correct by `N` frames: if playback is running late (the chunk reaches the output after its scheduled local time), drop `N` frames to catch up; if running early, duplicate `N` frames to wait. Residual error beyond the step carries to the next chunk.
 
@@ -1569,13 +1569,13 @@ The player renders decoded frames at their server timestamps translated to local
 **Large errors and startup.** When the error is too large for soft correction to bring back within ±1 ms in 10 seconds, or on a new connection, [`stream/start`](#server--client-streamstart), [`stream/clear`](#server--client-streamclear) without `from_timestamp`, or recovery from underrun, snap to the correct position in one shot instead of soft-correcting: if playback is late, drop a leading prefix equal to the excess; if early, insert silence of the equivalent duration.
 
 ## Source messages
-This section describes messages specific to clients with the `source` role, which capture audio from a local input (e.g., AUX/line-in, turntable preamp, Bluetooth receiver, or microphone) and stream it to the server. Unlike other roles, a source sends audio to the server; the server remains the single place that resamples, transcodes, mixes, buffers, and distributes audio to output players. Sources stay simple: they capture and encode audio, report whether they have input audio to offer, and stream timestamped audio frames.
+This section describes messages specific to clients with the `source` role, which capture audio from a local input (e.g., AUX/line-in, turntable preamp, Bluetooth receiver, or microphone) and stream it to the server. Unlike other roles, a source sends audio to the server; the server remains the single place that resamples, transcodes, mixes, buffers, and distributes audio to output players. Sources stay simple: they capture and encode audio, report whether they have input audio to offer, and stream timestamped audio chunks.
 
 A device MAY implement both the `source` and `player` roles (e.g., a speaker with a local AUX input forwarded into Sendspin). Such a device MUST NOT play its captured input locally. Like every player, it outputs only the stream the server distributes, so its output stays in sync with the rest of the group.
 
 **Note:** The `source` role (capturing input *into* Sendspin) is distinct from a client reporting [`available: false`](#external-source-handling), which marks a client that has been taken over by a non-Sendspin system.
 
-A source client uses the same [clock synchronization](#clock-synchronization) mechanism as all clients. It timestamps each binary source audio message in the server time domain by inverting the filter's server-to-local mapping (`t_local = compute_client_time(t_server)`): for a capture at local time `t_capture` it sends the `t_server` that maps to it. The mapping is linear in the filter's offset and drift, so this inverse is well-defined; apply both offset and drift, not offset alone.
+A source client uses the same [clock synchronization](#clock-synchronization) mechanism as all clients. It timestamps each binary source audio chunk in the server time domain by inverting the filter's server-to-local mapping (`t_local = compute_client_time(t_server)`): for a capture at local time `t_capture` it sends the `t_server` that maps to it. The mapping is linear in the filter's offset and drift, so this inverse is well-defined; apply both offset and drift, not offset alone.
 
 **Unpaired access:** As `source@v1` exposes the server's audio stack to arbitrary input, activating it for an unauthenticated device requires explicit [approval](#unpaired-access). Approval implied by other use of the device, such as starting playback on it, does not extend to `source@v1`: the server leaves the role out of [`active_roles`](#server--client-serveractivate) until explicit approval. Clients with a privacy-sensitive input such as a microphone SHOULD ship with unpaired access disabled: the captured audio would otherwise be accessible to anyone on the network.
 
@@ -1638,7 +1638,7 @@ Servers MUST NOT treat an otherwise valid `client-stream/start` as unsolicited s
 
 Streaming state is per-connection: a previously sent `'start'` does not survive reconnection, and a server that still wants the stream MUST send `command: 'start'` again.
 
-A source reports `signal` in [`client/state`](#client--server-clientstate). It sets it from user actions, such as a button or a sharing toggle, from detecting audio on its input, or from both. A source fed by another device through an audio-only connection, such as an analog line-in, SHOULD detect from the input audio whether that device is playing. The server MAY use a change to `'present'` as a hint to send `command: 'start'` and a change to `'absent'` as a hint to send `command: 'stop'`, but the decision is server policy. The first `signal` the server receives after the source role is activated, or after the client reports `available: true` again, counts as a change.
+A source reports `signal` in [`client/state`](#client--server-clientstate). It sets it from operator actions, such as a button or a sharing toggle, from detecting audio on its input, or from both. A source fed by another device through an audio-only connection, such as an analog line-in, SHOULD detect from the input audio whether that device is playing. The server MAY use a change to `'present'` as a hint to send `command: 'start'` and a change to `'absent'` as a hint to send `command: 'stop'`, but the decision is server policy. The first `signal` the server receives after the source role is activated, or after the client reports `available: true` again, counts as a change.
 
 When the client receives a [`server/activate`](#server--client-serveractivate) removing `source` from `active_roles` or dropping `'playback'` from `activities`, it MUST clear any pending start authorization, stop sending chunks, and send `client-stream/end` if its input stream is open. After reactivation, the client MUST NOT resume streaming until it receives a new `'start'`.
 
@@ -1684,15 +1684,15 @@ A [`client-stream/end`](#client--server-client-streamend) that lists `source` or
 
 ### Client → Server: Source Audio Chunks (Binary)
 
-Receiving a source audio message without an open input stream, or while the latest [`client/state`](#client--server-clientstate) received by the server reports `available: false`, is a protocol error: the server MUST close the connection. The client's stream lifecycle messages, audio chunks, and availability updates are delivered in send order on the same connection, so network delay cannot move earlier chunks past `client-stream/end` or an availability update.
+Receiving a source audio chunk without an open input stream, or while the latest [`client/state`](#client--server-clientstate) received by the server reports `available: false`, is a protocol error: the server MUST close the connection. The client's stream lifecycle messages, audio chunks, and availability updates are delivered in send order on the same connection, so network delay cannot move earlier chunks past `client-stream/end` or an availability update.
 
 Clients MUST send `client-stream/start` before the first audio chunk. Sending `command: 'stop'`, removing the source role, or dropping `'playback'` does not itself close an input stream at the server. After any of these, the server MUST tolerate otherwise valid in-flight responses to a previously sent `'start'`, including `client-stream/start` and audio chunks, until it receives `client-stream/end`. It MAY discard audio payloads but MUST process `client-stream/start` and `client-stream/end` in received order.
 
 - Byte 0: message type `12` (uint8)
 - Bytes 1-8: timestamp (big-endian int64) - server clock time in microseconds when the first sample was captured
-- Rest of bytes: encoded audio frame
+- Rest of bytes: encoded audio
 
-A source audio message shorter than 9 bytes is a protocol error: the server MUST close the connection.
+A source audio chunk shorter than 9 bytes is a protocol error: the server MUST close the connection.
 
 The timestamp indicates when the first audio sample in this chunk was captured (in server time domain). It is the best-effort time the audio reached the input (ADC). For codecs with encoder delay, it refers to the capture time of the first sample the decoder will emit for the chunk. The server MAY resample/transcode and then distribute the audio to players with its normal buffering and synchronization strategy.
 

@@ -5,6 +5,7 @@ The source files are written in this style. Check new text against it. [CONTRIBU
 ## Values and terms
 
 - A string value in body text is a quoted code span, also in examples: reason `'another_server'`, `source: 'none'`. Field, message and role names are plain code spans (`source`, `client/hello`), and type lines list values as bare quoted strings (`'jpeg' | 'png'`).
+- A recurring term has one spelling: `operator` for the person, `time filter`, `audio chunk`, `public key` and `Sentinel`. Wire values such as `user_request` keep theirs.
 
 ## Field lines
 
