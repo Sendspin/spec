@@ -1182,11 +1182,11 @@ token = "SP:" || version || body
 
 A payload becomes `body` by:
 
-1. base32-encoding it per [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648#section-6) (alphabet `A–Z`, `2–7`),
+1. base32-encoding it per [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648#section-6) (alphabet `A-Z`, `2-7`),
 2. stripping the `=` padding, then
 3. transliterating every `2` to `9`.
 
-Tokens are drawn only from the QR code alphanumeric set (`0–9`, `A–Z`, `:`), so they render as compact QR codes and survive manual transcription. A QR code carries the token string verbatim, with no URI scheme or wrapper, so a scan and a copy/paste yield identical input.
+Tokens are drawn only from the QR code alphanumeric set (`0-9`, `A-Z`, `:`), so they render as compact QR codes and survive manual transcription. A QR code carries the token string verbatim, with no URI scheme or wrapper, so a scan and a copy/paste yield identical input.
 
 Decoding reverses the transform and MUST be lenient with operator-supplied input:
 
