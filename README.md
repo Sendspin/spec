@@ -1943,7 +1943,7 @@ Message types `21`, `22`, and `23` are reserved for future visualizer types with
 
 - 2 bytes: `uint16` value
 
-Overall A-weighted loudness in dB (see scaling above). Servers SHOULD measure it over about 40 ms of audio.
+Overall A-weighted loudness in dB (see scaling above). Servers SHOULD measure it over about 40 ms of audio, or over `1 / rate_max` seconds when that is longer, with `rate_max` from [`stream/start`](#server--client-streamstart-visualizer-object).
 
 #### `beat` — message type `17`
 
