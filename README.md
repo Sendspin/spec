@@ -752,7 +752,7 @@ If the client is already in a solo group:
 - Stop playback and send [`stream/end`](#server--client-streamend) for all active streams, if any
 - If `playback_state` was not already `'stopped'`, send [`group/update`](#server--client-groupupdate) reporting `playback_state: 'stopped'`
 
-When a client returns to `available: true`, the server MUST NOT auto-rejoin it to its previous group or restart playback; the client remains in the solo group and rejoins only via an explicit [`switch`](#switch-command-cycle).
+When a client returns to `available: true`, the server MUST NOT auto-rejoin it to its previous group or restart playback. The client remains in the solo group until the server groups it for another reason, such as an explicit [`switch`](#switch-command-cycle), an operator action or a start of playback that includes it.
 
 ### Client → Server: `client/command`
 
@@ -768,7 +768,7 @@ Leaves the client's current group. No payload fields.
 
 A client sends this when it no longer wants to take part in its group's playback, for example while performing an [interruptible non-Sendspin activity](#interruptible-activity-client-stays-available).
 
-The server handles it as [when the client becomes unavailable](#server-behavior-when-a-client-becomes-unavailable-available-false): the client ends up in a solo group with playback stopped, and rejoins only via an explicit [`switch`](#switch-command-cycle). Unlike becoming unavailable, a leave ends no stream by itself. Each stream continues or ends as it would for any client in the new solo group.
+The server handles it as [when the client becomes unavailable](#server-behavior-when-a-client-becomes-unavailable-available-false): the client ends up in a solo group with playback stopped, and the server then treats it as a client that returned to `available: true`. Unlike becoming unavailable, a leave ends no stream by itself. Each stream continues or ends as it would for any client in the new solo group.
 
 ### Server → Client: `server/state`
 
