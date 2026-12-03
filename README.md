@@ -1933,7 +1933,7 @@ Servers SHOULD NOT send a scheduled image announce message more than 20 seconds 
 To cancel a scheduled image, send a cancel message. A new future-timestamped image replaces the scheduled image rather than queueing behind it; to show two images in sequence, send the second only after the first's timestamp has passed on the server's clock.
 
 ## <a id="visualizer-messages"></a><a id="section-19"></a>19. Visualizer messages
-This section describes messages specific to clients with the `visualizer` role, which create visual representations of the audio being played. Visualizer clients receive audio analysis data computed from the audio currently playing in the group.
+This section describes messages specific to clients with the `visualizer` role, which create visual representations of the audio being played. Visualizer clients receive audio analysis data computed from the audio currently playing in the group, without any player's volume or mute applied.
 
 Each visualizer binary message carries exactly one frame. The server emits messages in non-decreasing timestamp order so clients can process them in arrival order. Types the server cannot stream are silently omitted from the set echoed in [`stream/start`](#server--client-streamstart-visualizer-object). `'beat'` and `'peak'` are event-driven; all other types are periodic. `rate_max` applies only to periodic types.
 
@@ -1960,14 +1960,14 @@ The `visualizer` object in [`client/state`](#client--server-clientstate) has thi
   - `types`: string[] - visualization data types requested by the client: `'beat'`, `'loudness'`, `'f_peak'`, `'peak'`, `'spectrum'`. MAY be empty to request no visualization data. Servers MUST ignore types they do not recognize
   - `rate_max`: integer - maximum periodic visualization frames per second per type (applies independently to `'loudness'`, `'f_peak'`, `'spectrum'`), greater than 0. Does not apply to `'beat'` or `'peak'` events
   - `spectrum?`: object - spectrum configuration, required if `types` includes `'spectrum'`
-    - `n_disp_bins`: integer - number of display bins (i.e., bars on a graphical equalizer)
+    - `n_disp_bins`: integer - number of display bins (i.e., bars on a graphical equalizer), at least 1
     - `scale`: 'mel' | 'log' | 'lin' - mapping from FFT frequencies to display bins. `'mel'` uses the HTK mel formula (`m = 2595 * log10(1 + f/700)`), `'log'` uses base-10 logarithm of frequency, `'lin'` uses linear frequency spacing
-    - `f_min`: integer - lowest frequency in Hz to bin
+    - `f_min`: integer - lowest frequency in Hz to bin, non-negative
     - `f_max`: integer - highest frequency in Hz to bin
 
 When this configuration changes while a `visualizer` stream is active, the server re-derives the stream configuration and sends a [`stream/start`](#server--client-streamstart) if it changed; with no active stream, the configuration applies to the next stream the server starts.
 
-A `visualizer` object whose `types` include `'spectrum'` without a `spectrum` object is a protocol error: the server MUST close the connection.
+A `visualizer` object whose `types` include `'spectrum'` without a `spectrum` object is a protocol error: the server MUST close the connection. So is a `spectrum` object with `f_min` at or above `f_max`.
 
 ### <a id="server--client-streamstart-visualizer-object"></a><a id="section-19.3"></a>19.3. Server → Client: `stream/start` visualizer object
 
@@ -1993,21 +1993,23 @@ When the message carries `from_timestamp`, clients MUST instead discard only the
 
 ### <a id="server--client-visualization-data-binary"></a><a id="section-19.5"></a>19.5. Server → Client: Visualization data (binary)
 
-Servers MUST NOT send visualization messages outside an active visualizer stream.
+Servers MUST NOT send visualization messages outside an active visualizer stream. While the group's [`playback_state`](#server--client-groupupdate) is `'stopped'`, the server MUST NOT send visualization messages.
 
 During an active stream, unavailable clients SHOULD discard otherwise valid visualization data and MUST NOT close solely for its arrival.
 
 Each visualization `type` has its own binary message type. Every message carries exactly one frame of `[timestamp:8][data]`:
 
 - Byte 0: message type (uint8, one of the types listed below)
-- Bytes 1-8: timestamp (big-endian int64) - server clock time in microseconds when this data should be displayed. Clients MUST translate this server timestamp to their local clock using the [time filter](#clock-synchronization)
+- Bytes 1-8: timestamp (big-endian int64) - server clock time in microseconds when this data should be displayed, which is when the audio it describes plays. A value computed over a window of audio describes the middle of that window. Clients MUST translate this server timestamp to their local clock using the [time filter](#clock-synchronization)
 - Rest of bytes: data, layout per type below; all `uint16` fields are big-endian
 
 A visualization message shorter than 9 bytes is a protocol error: the client MUST close the connection.
 
 Data whose timestamp is already in the past on arrival is dropped; stale visualization frames are never rendered.
 
-`'loudness'`, `'spectrum'` bins, and the `'f_peak'` amplitude use the full `uint16` range 0-65535, where 0 = silence and 65535 = full scale. Values are A-weighted and dB-scaled: -60 dB → 0, 0 dB → 65535, mapped linearly across that range.
+`'loudness'`, `'spectrum'` bins, and the `'f_peak'` amplitude use the full `uint16` range 0-65535, where 0 = silence and 65535 = full scale. Values are dB-scaled: -60 dB → 0, 0 dB → 65535, mapped linearly across that range, and levels outside it are clamped. 0 dB is the RMS level of a full-scale square wave, so a full-scale 1 kHz sine wave has a `'loudness'` of about -3 dB. `'loudness'` uses only the K-weighting filter and the -0.691 dB offset of ITU-R BS.1770, and `'f_peak'` is A-weighted as defined in IEC 61672-1. `'spectrum'` bins are not weighted.
+
+Servers MUST average the power of the audio channels rather than their samples. Servers SHOULD NOT smooth a value with the values of other windows of audio.
 
 Message types `21`, `22`, and `23` are reserved for future visualizer types within the role's 16-23 allocation and MUST NOT be used by implementations.
 
@@ -2015,7 +2017,7 @@ Message types `21`, `22`, and `23` are reserved for future visualizer types with
 
 - 2 bytes: `uint16` value
 
-Overall A-weighted loudness in dB (see scaling above).
+Overall K-weighted loudness in dB (see scaling above). Servers SHOULD measure it over about 40 ms of audio, or over `1 / rate_max` seconds when that is longer, with `rate_max` from [`stream/start`](#server--client-streamstart-visualizer-object).
 
 #### <a id="beat--message-type-17"></a><a id="section-19.5.2"></a>19.5.2. `beat` — message type `17`
 
@@ -2028,19 +2030,30 @@ Musical beat event. Bit 0 is only meaningful when [`stream/start`](#server--clie
 - 2 bytes: `uint16` freq - dominant frequency in Hz (0 = no peak detected, amp MUST also be 0)
 - 2 bytes: `uint16` amp - amplitude (see scaling above)
 
-Tracks the dominant FFT bin, which is not always the fundamental: strong harmonics can dominate, so do not treat `'f_peak'` as the musical note being played.
+Tracks the dominant FFT bin after A-weighting, which is not always the fundamental: strong harmonics can dominate, so do not treat `'f_peak'` as the musical note being played. A-weighting lowers bass, so `'f_peak'` favors mid-range frequencies over bass with more energy. Servers SHOULD compute `'f_peak'` over about 40 ms of audio.
 
 #### <a id="spectrum--message-type-19"></a><a id="section-19.5.4"></a>19.5.4. `spectrum` — message type `19`
 
 - 2*n bytes: `uint16[n]` bins from low to high frequency. `n` = `n_disp_bins` in [`stream/start`](#server--client-streamstart-visualizer-object)
 
-Magnitude per display bin (see scaling above). Servers MAY impose an implementation-defined upper bound on `n_disp_bins` to keep per-frame size sensible.
+Magnitude per display bin (see scaling above). Servers MAY impose an implementation-defined upper bound of at least 256 on `n_disp_bins` to keep per-frame size sensible. When the requested `n_disp_bins` exceeds the bound, the server leaves `'spectrum'` out of `types` in [`stream/start`](#server--client-streamstart-visualizer-object).
+
+Bin edge `i`, for `i` from 0 to `n_disp_bins`, is the frequency `f` where `s(f) = s(f_min) + i * (s(f_max) - s(f_min)) / n_disp_bins`, with `s` the `scale` mapping from [`client/state`](#client--server-clientstate-visualizer-object). For `'log'`, an `f_min` below 1 Hz counts as 1 Hz. Display bin `i` covers frequencies from edge `i` up to, but not including, edge `i + 1`. A bin entirely above half the sample rate the server analyzes at reads 0.
+
+Servers SHOULD compute the bins over about 40 ms of audio. Each bin MUST sum the power in its range rather than average it. An FFT bin spans half the FFT bin spacing on either side of its frequency. Servers SHOULD split the power of each FFT bin between the display bins it overlaps, in proportion to the overlap in Hz.
 
 #### <a id="peak--message-type-20"></a><a id="section-19.5.5"></a>19.5.5. `peak` — message type `20`
 
 - 1 byte: `uint8` strength
 
 Energy onset event. Fires on any transient (drum hits, cymbal crashes, attacks), independent of musical timing. `strength` 0-255 lets clients scale flash intensity.
+
+Servers SHOULD check for an onset at least every 20 ms, as follows:
+
+1. Measure the energy of about 40 ms of audio, without weighting.
+2. Take the rise: how far that energy is above its average over about the preceding 300 ms, in dB.
+3. Send a `'peak'` when the rise passes about 2 dB, but not within about 80 ms of the previous `'peak'`.
+4. Set `strength` from the ratio of that energy to its average: 1 at a ratio of about 1.6 (about 2 dB), growing linearly with the ratio to 255 at about 7.6 (about 9 dB).
 
 ## <a id="color-messages"></a><a id="section-20"></a>20. Color messages
 This section describes messages specific to clients with the `color` role, which receive colors derived from the current audio. Colors may be extracted from album artwork, provided by the music source, or manually programmed by the server.
