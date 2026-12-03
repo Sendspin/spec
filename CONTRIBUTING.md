@@ -26,8 +26,8 @@ Cross-file Markdown links are written file-relative (e.g. `pairing.md#pairing`
 from a top-level file, `../../messaging.md#...` from a role file) and rewritten
 to intra-page anchors at build time.
 
-Section numbers are added at build time, RFC style: `##` headings are numbered
-1, 2, 3, a `###` under section 1 is 1.1, and so on. Source headings carry no
+Section numbers are added at build time: `##` headings are numbered 1, 2, 3, a
+`###` under section 1 is 1.1, and so on. Source headings carry no
 numbers. An `<!-- unnumbered -->` line, alone on its line right before a
 heading, leaves that heading and its subsections unnumbered.
 

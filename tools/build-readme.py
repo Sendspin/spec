@@ -11,8 +11,8 @@ order. HTML comments in any source file are dropped from the generated page. A
 `<!-- keep: ... -->` line marks the comment right after it to be emitted
 verbatim, which is how the generated-file banner reaches the top of README.md.
 
-Headings below the page title are numbered at build time, RFC style: the first
-`##` is section 1, a `###` under it 1.1, and so on. Source headings carry no
+Headings below the page title are numbered at build time: `##` headings are
+numbered 1, 2, 3, a `###` under section 1 is 1.1, and so on. Source headings carry no
 numbers. A numbered heading keeps the anchor of its unnumbered text through an
 explicit `<a id>`, so links stay valid when sections are renumbered. An
 `<!-- unnumbered -->` line right before a heading leaves that heading and its
