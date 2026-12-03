@@ -1443,7 +1443,7 @@ Clients MUST keep buffered chunks and decode each chunk in the format that was i
 
 ### Server → Client: `stream/clear` player
 
-When [`stream/clear`](#server--client-streamclear) includes the player role, clients MUST clear all buffered audio chunks and continue with chunks received after this message.
+When [`stream/clear`](#server--client-streamclear) includes the `player` role, clients MUST clear all buffered audio chunks and continue with chunks received after this message.
 
 When the message carries `from_timestamp`, clients MUST instead discard only the buffered chunks whose timestamp is at or after `from_timestamp`, keep playing the earlier chunks without interruption, and continue with chunks received after this message. Discarded chunks count as never sent. If audio at or after `from_timestamp` is already buffered in the client's audio backend and the client cannot discard it, that audio still plays, and the client MUST drop the audio of chunks received after this message up to where it ends. The first chunk after this message can therefore have an earlier timestamp than chunks received before it. The clear does not change the stream's format: chunks after it use the format of the latest `stream/start`. Servers MUST set `from_timestamp` to the timestamp of a chunk they sent in the current stream, and SHOULD timestamp the first chunk after this message to start at `from_timestamp` and MUST NOT timestamp it to start earlier.
 
@@ -1594,7 +1594,7 @@ Servers MUST accept `'flac'` and `'pcm'` input and MAY accept `'opus'`. A server
 
 A source announces its input format in [`client-stream/start`](#client--server-client-streamstart-source-object); beyond the server's codec list there is no negotiation. Servers MUST accept `'flac'` and `'pcm'` at every combination of a `bit_depth` of 16 or 24, 1 or 2 `channels`, and a `sample_rate` of 16000, 44100, or 48000, and MAY accept other formats. A source SHOULD announce a format within this set.
 
-While the source role is active, a server that does not accept an announced format, including one announced to replace the format of an open input stream, MUST send `command: 'stop'` with `unsupported_format: true`. A source that receives this `'stop'` MUST announce a format within this set in later `client-stream/start` messages, or decline the start if it cannot produce one. A server that still wants the input stream SHOULD send `command: 'start'` again once it receives the `client-stream/end` that follows this `'stop'`, and SHOULD NOT do so after a second such `'stop'`.
+While the `source` role is active, a server that does not accept an announced format, including one announced to replace the format of an open input stream, MUST send `command: 'stop'` with `unsupported_format: true`. A source that receives this `'stop'` MUST announce a format within this set in later `client-stream/start` messages, or decline the start if it cannot produce one. A server that still wants the input stream SHOULD send `command: 'start'` again once it receives the `client-stream/end` that follows this `'stop'`, and SHOULD NOT do so after a second such `'stop'`.
 
 ### Client → Server: `client/state` source object
 
@@ -1624,7 +1624,7 @@ A `'start'` received while a start authorization is pending or the input stream 
 
 A client MAY decline a pending start authorization: it clears the authorization and sends `client-stream/end` without opening an input stream. The server treats a `client-stream/end` that lists `source` or omits `roles`, received while no input stream is open, as a decline.
 
-The server MUST NOT send `'start'` unless the source role is active, `'playback'` is in the connection's [`activities`](#server--client-serveractivate), it has received the source object in the [`client/state`](#client--server-clientstate) update required by that activation, and the latest `client/state` it received reports `available: true`.
+The server MUST NOT send `'start'` unless the `source` role is active, `'playback'` is in the connection's [`activities`](#server--client-serveractivate), it has received the source object in the [`client/state`](#client--server-clientstate) update required by that activation, and the latest `client/state` it received reports `available: true`.
 
 A client MUST ignore `'start'` received while it is unavailable or while `'playback'` is not in the connection's `activities`. Becoming available again does not resume streaming without a new `'start'`.
 
@@ -1638,7 +1638,7 @@ Servers MUST NOT treat an otherwise valid `client-stream/start` as unsolicited s
 
 Streaming state is per-connection: a previously sent `'start'` does not survive reconnection, and a server that still wants the stream MUST send `command: 'start'` again.
 
-A source reports `signal` in [`client/state`](#client--server-clientstate). It sets it from operator actions, such as a button or a sharing toggle, from detecting audio on its input, or from both. A source fed by another device through an audio-only connection, such as an analog line-in, SHOULD detect from the input audio whether that device is playing. The server MAY use a change to `'present'` as a hint to send `command: 'start'` and a change to `'absent'` as a hint to send `command: 'stop'`, but the decision is server policy. The first `signal` the server receives after the source role is activated, or after the client reports `available: true` again, counts as a change.
+A source reports `signal` in [`client/state`](#client--server-clientstate). It sets it from operator actions, such as a button or a sharing toggle, from detecting audio on its input, or from both. A source fed by another device through an audio-only connection, such as an analog line-in, SHOULD detect from the input audio whether that device is playing. The server MAY use a change to `'present'` as a hint to send `command: 'start'` and a change to `'absent'` as a hint to send `command: 'stop'`, but the decision is server policy. The first `signal` the server receives after the `source` role is activated, or after the client reports `available: true` again, counts as a change.
 
 When the client receives a [`server/activate`](#server--client-serveractivate) removing `source` from `active_roles` or dropping `'playback'` from `activities`, it MUST clear any pending start authorization, stop sending chunks, and send `client-stream/end` if its input stream is open. After reactivation, the client MUST NOT resume streaming until it receives a new `'start'`.
 
@@ -1688,7 +1688,7 @@ A [`client-stream/end`](#client--server-client-streamend) that lists `source` or
 
 Receiving a source audio chunk without an open input stream, or while the latest [`client/state`](#client--server-clientstate) received by the server reports `available: false`, is a protocol error: the server MUST close the connection. The client's stream lifecycle messages, audio chunks, and availability updates are delivered in send order on the same connection, so network delay cannot move earlier chunks past `client-stream/end` or an availability update.
 
-Clients MUST send `client-stream/start` before the first audio chunk. Sending `command: 'stop'`, removing the source role, or dropping `'playback'` does not itself close an input stream at the server. After any of these, the server MUST tolerate otherwise valid in-flight responses to a previously sent `'start'`, including `client-stream/start` and audio chunks, until it receives `client-stream/end`. It MAY discard audio payloads but MUST process `client-stream/start` and `client-stream/end` in received order.
+Clients MUST send `client-stream/start` before the first audio chunk. Sending `command: 'stop'`, removing the `source` role, or dropping `'playback'` does not itself close an input stream at the server. After any of these, the server MUST tolerate otherwise valid in-flight responses to a previously sent `'start'`, including `client-stream/start` and audio chunks, until it receives `client-stream/end`. It MAY discard audio payloads but MUST process `client-stream/start` and `client-stream/end` in received order.
 
 - Byte 0: message type `12` (uint8)
 - Bytes 1-8: timestamp (big-endian int64) - server clock time in microseconds when the first sample was captured
@@ -1756,7 +1756,7 @@ The loop only computes the final per-player volumes; once it completes, the serv
 
 This ensures that when setting group volume to 100%, all players will reach 100% if possible, and the final group volume matches the requested volume as closely as player boundaries and rounding allow.
 
-**Setting group mute:** When setting group mute via the `'mute'` command, the server applies the mute state to each player in the group that supports the `'mute'` command. Group volume changes do not affect any player's `muted` state (see the [player role](#player-messages)).
+**Setting group mute:** When setting group mute via the `'mute'` command, the server applies the mute state to each player in the group that supports the `'mute'` command. Group volume changes do not affect any player's `muted` state (see the [`player` role](#player-messages)).
 
 #### Switch command cycle
 
@@ -1916,7 +1916,7 @@ At most one image transfer is in flight at a time across all of the role's chann
 
 A server SHOULD pace a transfer's parts instead of sending them back to back. Artwork is not time critical, so spreading the parts out keeps a large image from delaying the other roles the connection carries, such as `player@v1` audio chunks.
 
-The timestamp indicates when this artwork should be displayed. Per channel, clients keep the **current image**, which is always what the channel shows, plus at most one **pending image**: the most recently announced image, from its announce until it becomes current. An announce discards that channel's pending image. The pending image becomes current once its transfer is complete and its timestamp, translated to the local clock via the [time filter](#clock-synchronization) (current best estimate, no waiting for convergence), has been reached; artwork is never dropped for lateness. Clients MAY ease into a complete pending image around its timestamp (e.g. a cross-fade) or show it early (e.g. a coming-up display). On [`stream/end`](#server--client-streamend) for the artwork role, clients MUST clear the current image and discard any pending image, so the channel no longer displays artwork. A [`stream/start`](#server--client-streamstart) that changes a channel's configuration likewise discards that channel's pending image, and the server re-sends the image if it still applies.
+The timestamp indicates when this artwork should be displayed. Per channel, clients keep the **current image**, which is always what the channel shows, plus at most one **pending image**: the most recently announced image, from its announce until it becomes current. An announce discards that channel's pending image. The pending image becomes current once its transfer is complete and its timestamp, translated to the local clock via the [time filter](#clock-synchronization) (current best estimate, no waiting for convergence), has been reached; artwork is never dropped for lateness. Clients MAY ease into a complete pending image around its timestamp (e.g. a cross-fade) or show it early (e.g. a coming-up display). On [`stream/end`](#server--client-streamend) for the `artwork` role, clients MUST clear the current image and discard any pending image, so the channel no longer displays artwork. A [`stream/start`](#server--client-streamstart) that changes a channel's configuration likewise discards that channel's pending image, and the server re-sends the image if it still applies.
 
 **Clearing artwork:** To clear the currently displayed artwork on a specific channel, the server sends an empty image for that channel: an announce with `total_size` `0`. An empty image follows the same rules as any other image: a future timestamp schedules the clear. Before a [`stream/start`](#server--client-streamstart) sets a channel's `source` to `'none'`, the server MUST clear that channel this way, using a past or present timestamp.
 
@@ -1987,7 +1987,7 @@ When the `visualizer` object updates an active stream, frames sent before this m
 
 ### Server → Client: `stream/clear` visualizer
 
-When [`stream/clear`](#server--client-streamclear) includes the visualizer role, clients MUST clear all buffered visualization data and continue with data received after this message.
+When [`stream/clear`](#server--client-streamclear) includes the `visualizer` role, clients MUST clear all buffered visualization data and continue with data received after this message.
 
 When the message carries `from_timestamp`, clients MUST instead discard only the buffered messages whose timestamp is at or after `from_timestamp`, keep the earlier ones, and continue with data received after this message. Discarded messages count as never sent. Until the next `stream/clear`, messages sent after it MUST NOT have a timestamp earlier than `from_timestamp`.
 
