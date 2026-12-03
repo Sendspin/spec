@@ -473,7 +473,7 @@ Server sends commands to the client. Contains a client-level command object and 
 
 [Application-specific roles](README.md#application-specific-roles) MAY also include objects in this message (keys starting with `_`).
 
-**Name:** `set_name` renames the client. The client MUST persist the new name across reboots and server reconnections and report it in `name` on every connection where it sends `client/state`. The latest reported `name` replaces the `name` from [`client/hello`](#client--server-clienthello), and the client uses it from then on in `client/hello`. A client that holds a [pairing record](pairing.md#pairing-records) MUST NOT list 'set_name' on an [unpaired session](README.md#definitions). A client that holds none MAY list it there, until it is paired. The server learns the client-level commands from `client/state`, so it can rename a client only on a connection where it has activated at least one role.
+**Name:** `set_name` renames the client. The client MUST persist the new name across reboots and server reconnections and report it in `name` on every connection where it sends `client/state`. The latest reported `name` replaces the `name` from [`client/hello`](#client--server-clienthello), and the client uses it from then on in `client/hello`. A server SHOULD send `set_name` only when its operator changes the name. A client that holds a [pairing record](pairing.md#pairing-records) MUST NOT list 'set_name' on an [unpaired session](README.md#definitions). A client that holds none MAY list it there, until it is paired. The server learns the client-level commands from `client/state`, so it can rename a client only on a connection where it has activated at least one role.
 
 ### Server → Client: `stream/start`
 
