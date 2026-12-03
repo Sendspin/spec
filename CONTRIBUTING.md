@@ -26,6 +26,17 @@ Cross-file Markdown links are written file-relative (e.g. `pairing.md#pairing`
 from a top-level file, `../../messaging.md#...` from a role file) and rewritten
 to intra-page anchors at build time.
 
+Section numbers are added at build time, RFC style: `##` headings are numbered
+1, 2, 3, a `###` under section 1 is 1.1, and so on. Source headings carry no
+numbers. An `<!-- unnumbered -->` line, alone on its line right before a
+heading, leaves that heading and its subsections unnumbered.
+
+Each numbered heading keeps the anchor of its unnumbered text, such as
+`#encryption`, and that anchor survives renumbering. GitHub also gives the
+heading an anchor from its numbered text, such as `#7-encryption`, which changes
+when sections are renumbered. Link with the unnumbered anchor, and cite a
+section number together with the spec version it comes from.
+
 ## Editorial rules
 
 The source files follow these rules. Check a change against them before proposing it; reviewers point to them instead of re-explaining.
@@ -72,4 +83,6 @@ python3 tools/build-readme.py --check   # verify README.md is in sync (used by C
 ```
 
 The build fails if two headings would produce the same page anchor,
-or if a link points at an anchor with no matching heading.
+if a link points at an anchor with no matching heading, if a heading
+skips a level (a `####` directly under a `##`), or if an `<!-- unnumbered -->`
+line is not alone on its line or not directly followed by a heading.
