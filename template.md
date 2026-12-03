@@ -57,13 +57,13 @@ sequenceDiagram
 
     loop During playback
         alt Player role
-            Server->>Client: binary Type 4 (audio chunks with timestamps)
+            Server->>Client: binary ID 4 (audio chunks with timestamps)
         end
         alt Artwork role
-            Server->>Client: binary Types 8-11 (artwork channels 0-3)
+            Server->>Client: binary IDs 8-11 (artwork channels 0-3)
         end
         alt Visualizer role
-            Server->>Client: binary Types 16-20 (loudness, beat, f_peak, spectrum, peak)
+            Server->>Client: binary IDs 16-20 (loudness, beat, f_peak, spectrum, peak)
         end
     end
 
