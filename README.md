@@ -124,7 +124,7 @@ sequenceDiagram
 
 ## Role Versioning
 
-Roles define what capabilities and responsibilities a client has. All roles use explicit versioning with the `@` character: `<role>@<version>` (e.g., `player@v1`, `controller@v1`).
+Roles define what capabilities and responsibilities a client has. All roles use explicit versioning with the `@` character: `<role>@<version>` (e.g., `player@v1`, `controller@v1`). This role-version identifier MUST be at most 64 bytes of ASCII in 0x21-0x7E other than `"` and `\`.
 
 This specification defines the following roles: [`player`](#player-messages), [`source`](#source-messages), [`controller`](#controller-messages), [`metadata`](#metadata-messages), [`artwork`](#artwork-messages), [`visualizer`](#visualizer-messages), [`color`](#color-messages). All servers MUST implement all versions of these roles described in this specification.
 
@@ -593,7 +593,7 @@ Sent by the server in place of [`server/init`](#server--client-serverinit) when 
 First message sent by the server after the initial Noise handshake completes. Sent once per connection as an encrypted message (binary message, message type `0`).
 
 - `name`: string - friendly name of the server, [plain text](#definitions). MUST be at most 64 bytes in UTF-8
-- `languages?`: string[] - non-empty list of [BCP 47](https://www.rfc-editor.org/info/bcp47) language tags in descending operator preference (e.g. `["ca", "es", "en"]`) - a hint about the languages the operator understands, informing any operator-facing output
+- `languages?`: string[] - list of 1-8 [BCP 47](https://www.rfc-editor.org/info/bcp47) language tags of at most 35 bytes each, in descending operator preference (e.g. `["ca", "es", "en"]`) - a hint about the languages the operator understands, informing any operator-facing output
 - `source@v1_support?`: object - required if the server supports the `source@v1` role, absent otherwise ([see server-side source@v1 support object details](#server--client-serverhello-sourcev1-support-object))
 
 ### Client → Server: `client/hello`
@@ -622,7 +622,7 @@ Clients that can output audio SHOULD have the role `player`.
 - `unpaired_access`: object - whether this client currently admits [unpaired access](#unpaired-access)
   - `enabled`: boolean
 
-When a role version defines a support object, its key in `client/hello` or `server/hello` is the role-version identifier followed by `_support` (e.g., `player@v1_support`, `player@v2_support`). Application-specific roles or role versions follow the same pattern (e.g., `_myapp_display@v1_support`, `player@_experimental_support`).
+When a role version defines a support object, its key in `client/hello` or `server/hello` is the [role-version identifier](#role-versioning) followed by `_support` (e.g., `player@v1_support`, `player@v2_support`). [Application-specific roles](#application-specific-roles) or role versions follow the same pattern in `client/hello` (e.g., `_myapp_display@v1_support`, `player@_experimental_support`).
 
 If a role version requires a support object, the server MUST NOT activate that version when the object is missing from `client/hello`.
 
