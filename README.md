@@ -1373,11 +1373,11 @@ For each [`stream/start`](#server--client-streamstart) the server SHOULD select 
 
 ### Client → Server: `client/state` player object
 
-The `player` object in [`client/state`](#client--server-clientstate) has this structure:
-
 Informs the server of player-specific state changes. Only for clients whose `player` role is active.
 
 State updates MUST be sent whenever a field in the `player` state object changes, including when the volume was changed through a `server/command` or via device controls.
+
+The `player` object in [`client/state`](#client--server-clientstate) has this structure:
 
 - `player`: object
   - `volume?`: integer - range 0-100, MUST be included if `'volume'` is in `supported_commands`
@@ -1411,9 +1411,9 @@ State updates MUST be sent whenever a field in the `player` state object changes
 
 ### Server → Client: `server/command` player object
 
-The `player` object in [`server/command`](#server--client-servercommand) has this structure:
-
 Request the player to perform an action, e.g., change volume or mute state.
+
+The `player` object in [`server/command`](#server--client-servercommand) has this structure:
 
 - `player`: object
   - `command`: 'volume' | 'mute' | 'set_output_delay' | 'set_multichannel_group' - MUST be listed in `supported_commands` from the latest player state the server received in [`client/state`](#client--server-clientstate-player-object); commands absent from the client's current `supported_commands` are ignored by the client
@@ -1646,7 +1646,9 @@ A source that becomes unavailable MUST clear any pending start authorization. If
 
 ### Client → Server: `client-stream/start` source object
 
-The `source` object in [`client-stream/start`](#client--server-client-streamstart) announces the active input stream format and provides any required codec header data. It has this structure:
+Announces the active input stream format and provides any required codec header data.
+
+The `source` object in [`client-stream/start`](#client--server-client-streamstart) has this structure:
 
 - `source`: object
   - `codec`: 'opus' | 'flac' | 'pcm' - codec to be used
@@ -1707,9 +1709,9 @@ Every client which lists the `controller` role in the `supported_roles` of the `
 
 ### Client → Server: `client/command` controller object
 
-The `controller` object in [`client/command`](#client--server-clientcommand) has this structure:
-
 Control the group that's playing and switch groups. Only valid from clients whose `controller` role is active.
+
+The `controller` object in [`client/command`](#client--server-clientcommand) has this structure:
 
 - `controller`: object
   - `command`: 'play' | 'pause' | 'stop' | 'next' | 'previous' | 'volume' | 'mute' | 'repeat_off' | 'repeat_one' | 'repeat_all' | 'shuffle' | 'unshuffle' | 'switch' | 'seek' | 'seek_relative' - MUST be one of the values listed in `supported_commands` from the latest controller state the client received in [`server/state`](#server--client-serverstate-controller-object). The server MUST ignore commands absent from its current `supported_commands`
