@@ -377,7 +377,7 @@ On receipt, the client verifies `server_kc` before sending [`client/pair-confirm
 
 Asks for another [round](#rounds) of a [Dynamic Pairing Code Flow](#dynamic-pairing-code-flow) attempt. Sent in place of [`client/pair-confirm`](#client--server-clientpair-confirm) when `server_kc` fails to verify and the client admits another round.
 
-- payload: `{}`
+No payload fields.
 
 #### Client → Server: `client/pair-confirm`
 
@@ -399,7 +399,7 @@ Delivers the long-term PSK established by this pairing. In flows that include a 
 
 Acknowledges that the server has persisted the pairing record. After receiving this message, the client persists its own record.
 
-- payload: `{}`
+No payload fields.
 
 #### Client ↔ Server: `pair/abort`
 
