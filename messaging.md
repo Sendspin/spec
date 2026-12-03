@@ -425,7 +425,7 @@ If the client is already in a solo group:
 - Stop playback and send [`stream/end`](#server--client-streamend) for all active streams, if any
 - If `playback_state` was not already `'stopped'`, send [`group/update`](#server--client-groupupdate) reporting `playback_state: 'stopped'`
 
-When a client returns to `available: true`, the server MUST NOT auto-rejoin it to its previous group or restart playback. The client remains in the solo group until the server groups it for another reason, such as an explicit [`'switch'`](roles/controller/v1.md#switch-command-cycle), an operator action or a start of playback that includes it.
+When a client returns to `available: true`, the server MUST NOT auto-rejoin it to its previous group or restart playback. The client remains in the solo group until the server groups it for another reason, such as an explicit [`'switch'`](roles/controller/v1.md#switch-command-cycle), an operator action, or a start of playback that includes it.
 
 ### Client → Server: `client/command`
 
