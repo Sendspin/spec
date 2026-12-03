@@ -24,4 +24,4 @@ The source files are written in this style. Check new text against it. [CONTRIBU
 ## Numbers
 
 - A unit symbol follows a numeral after a space (`150 ms`, `48 kHz`), and a unit without a numeral is spelled out (`in milliseconds`). Seconds, minutes and `characters` are always spelled out. Numbers have no thousands separator, and hex digits are lowercase.
-
+- A range of numbers or characters uses a plain hyphen (`0-100`, `A-Z`), or ``N to `field` `` when a bound is a field name. A description attaches it as `range 0-100`.

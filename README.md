@@ -1350,7 +1350,7 @@ The `player@v1_support` object in [`client/hello`](#client--server-clienthello) 
 - `player@v1_support`: object
   - `supported_formats`: object[] - non-empty list of supported audio formats in priority order (first is preferred)
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST ignore entries whose `codec` they do not recognize, also when that leaves none
-    - `channels`: integer - supported number of channels, 1-8 (e.g., 1 = mono, 2 = stereo); 1 or 2 for `'opus'`
+    - `channels`: integer - supported number of channels, range 1-8 (e.g., 1 = mono, 2 = stereo); 1 or 2 for `'opus'`
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100)
     - `bit_depth`: integer - bit depth for this format (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, ignored for `'opus'`
   - `buffer_capacity`: integer - maximum total size in bytes of outstanding audio chunks, as defined in [Player Buffer Accounting](#player-buffer-accounting)
@@ -1382,9 +1382,9 @@ The `player` object in [`client/state`](#client--server-clientstate) has this st
 - `player`: object
   - `volume?`: integer - range 0-100, MUST be included if `'volume'` is in `supported_commands`
   - `muted?`: boolean - mute state, MUST be included if `'mute'` is in `supported_commands`
-  - `output_delay_ms`: integer - output delay in milliseconds (0-5000)
+  - `output_delay_ms`: integer - output delay in milliseconds, range 0-5000
   - `required_lead_time_ms`: integer - minimum startup lead time in milliseconds (e.g., codec init, decode warmup, audio backend buffering, DAC latency), non-negative. Measured from the server transmit time of the start/restart trigger (the `server_transmitted` field in [`stream/start`](#server--client-streamstart) or [`stream/clear`](#server--client-streamclear)) to the playback timestamp of the first audio chunk that can be played in full. The server treats this as a hint and MAY give less lead, except for a `stream/clear` with `from_timestamp` (see [Server Audio Send Constraints](#server-audio-send-constraints)).
-  - `min_buffer_ms`: integer - requested minimum ongoing buffer duration in milliseconds (0-5000) during playback (primarily for live streams), used to absorb network jitter and ongoing decode/playback timing variance. See [Measuring timing parameters](#client--server-clientstate-player-object).
+  - `min_buffer_ms`: integer - requested minimum ongoing buffer duration in milliseconds, range 0-5000, during playback (primarily for live streams), used to absorb network jitter and ongoing decode/playback timing variance. See [Measuring timing parameters](#client--server-clientstate-player-object).
   - `supported_commands`: string[] - subset of: `'volume'`, `'mute'`, `'set_output_delay'`, `'set_multichannel_group'`, empty when the player accepts no commands
   - `format?`: object - the format the player currently prefers, which MUST be one of the entries in [`supported_formats`](#client--server-clienthello-playerv1-support-object). Absent means no overridden preference. See [format-selection rules](#client--server-clienthello-playerv1-support-object).
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST treat a `format` whose `codec` they do not recognize as absent
@@ -1419,7 +1419,7 @@ The `player` object in [`server/command`](#server--client-servercommand) has thi
   - `command`: 'volume' | 'mute' | 'set_output_delay' | 'set_multichannel_group' - MUST be listed in `supported_commands` from the latest player state the server received in [`client/state`](#client--server-clientstate-player-object); commands absent from the client's current `supported_commands` are ignored by the client
   - `volume?`: integer - volume range 0-100, required if `command` is `'volume'`, absent otherwise
   - `mute?`: boolean - true to mute, false to unmute, required if `command` is `'mute'`, absent otherwise
-  - `output_delay_ms?`: integer - delay in milliseconds (0-5000), required if `command` is `'set_output_delay'`, absent otherwise
+  - `output_delay_ms?`: integer - delay in milliseconds, range 0-5000, required if `command` is `'set_output_delay'`, absent otherwise
   - `multichannel_group?`: object - the multichannel group to store, structured like the [`multichannel_group`](#client--server-clientstate-player-object) field of the player state, only if `command` is `'set_multichannel_group'`, where leaving it out removes the stored multichannel group
 
 The server MUST NOT send a player command to a client before that client has sent its initial [`client/state`](#client--server-clientstate).
@@ -1652,7 +1652,7 @@ The `source` object in [`client-stream/start`](#client--server-client-streamstar
 
 - `source`: object
   - `codec`: 'opus' | 'flac' | 'pcm' - codec to be used
-  - `channels`: integer - number of channels, 1-8; 1 or 2 for `'opus'`
+  - `channels`: integer - number of channels, range 1-8; 1 or 2 for `'opus'`
   - `sample_rate`: integer - sample rate to be used
   - `bit_depth`: integer - ignored for `'opus'`
   - `codec_header?`: string - codec header encoded as standard Base64, if necessary (e.g., FLAC)
@@ -1902,7 +1902,7 @@ An image is transferred as an announce followed by the parts of the encoded imag
 
 **Fields:**
 
-- `type` (byte 0): uint8, `8`-`11` - corresponds to artwork channel 0-3 respectively
+- `type` (byte 0): uint8, range 8-11 - corresponds to artwork channel 0-3 respectively
 - `flags` (byte 1): uint8 - bit 0 is set on a cancel message (defined below) and bit 1 on an announce message; a part sets neither. Bits 2-7 are reserved and MUST be zero
 - `timestamp` (announce, bytes 2-9): big-endian int64 - server clock time in microseconds when the image should be displayed by the device
 - `total_size` (announce, bytes 10-13): big-endian uint32 - size in bytes of the encoded image
@@ -2051,12 +2051,12 @@ The `color` object in [`server/state`](#server--client-serverstate) has this str
 
 - `color`: object
   - `timestamp`: integer - server clock time in microseconds at which these colors take effect. A past or present timestamp describes the currently playing audio; a future timestamp schedules the update (see [Scheduled color updates](#scheduled-color-updates))
-  - `background_dark?`: integer[] - background color suitable for dark mode as `[R, G, B]` with values 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with white text and with `on_dark` (if also present).
-  - `background_light?`: integer[] - background color suitable for light mode as `[R, G, B]` with values 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with black text and with `on_light` (if also present).
-  - `primary?`: integer[] - the dominant color, as `[R, G, B]` with values 0-255. Not adjusted for contrast.
-  - `accent?`: integer[] - a secondary or complementary color, as `[R, G, B]` with values 0-255. Not adjusted for contrast.
-  - `on_dark?`: integer[] - a light color suitable for use on dark backgrounds, as `[R, G, B]` with values 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with `background_dark` (if also present) and with black text, so it can also serve as an alternative light background.
-  - `on_light?`: integer[] - a dark color suitable for use on light backgrounds, as `[R, G, B]` with values 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with `background_light` (if also present) and with white text, so it can also serve as an alternative dark background.
+  - `background_dark?`: integer[] - background color suitable for dark mode as `[R, G, B]` with values in the range 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with white text and with `on_dark` (if also present).
+  - `background_light?`: integer[] - background color suitable for light mode as `[R, G, B]` with values in the range 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with black text and with `on_light` (if also present).
+  - `primary?`: integer[] - the dominant color, as `[R, G, B]` with values in the range 0-255. Not adjusted for contrast.
+  - `accent?`: integer[] - a secondary or complementary color, as `[R, G, B]` with values in the range 0-255. Not adjusted for contrast.
+  - `on_dark?`: integer[] - a light color suitable for use on dark backgrounds, as `[R, G, B]` with values in the range 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with `background_dark` (if also present) and with black text, so it can also serve as an alternative light background.
+  - `on_light?`: integer[] - a dark color suitable for use on light backgrounds, as `[R, G, B]` with values in the range 0-255. The server MUST ensure a minimum WCAG contrast ratio of 4.5:1 with `background_light` (if also present) and with white text, so it can also serve as an alternative dark background.
 
 #### Scheduled color updates
 
