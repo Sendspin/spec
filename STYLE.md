@@ -11,3 +11,4 @@ The source files are written in this style. Check new text against it. [CONTRIBU
 - An optional field says when it is present, inline after a comma: `required if X, absent otherwise`, `required if X` when it is optional otherwise, `only if X` when X allows it without requiring it, or `absent when X` to give the meaning of absence.
 - A field line reads ``- `name`: type - description``. The type is only `string`, `integer`, `boolean`, `object`, `T[]` or a `|` list of quoted values, so limits such as non-empty or a range go in the description. Nested fields indent two spaces per level.
 - A string field whose content the sender chooses says `MUST be at most N bytes in UTF-8`, as its own sentence. A list whose length the sender chooses gives its count as a range (`1-8`). A fixed format, such as an enum value, needs no limit.
+- A list that explains values, codecs or reasons reads ``- `x` - meaning``, like a field line.
