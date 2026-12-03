@@ -323,9 +323,9 @@ The activity sets the server may legitimately declare are constrained by which P
 
 When `'pairing'` is in `activities`, `pairing.method` MUST be `'pairing_psk'` if and only if the matched PSK is the [pairing PSK](README.md#definitions), and MUST be a method present in the client's [`supported_pair_methods`](#client--server-clienthello).
 
-**Playback-capable connections.** A connection is *playback-capable* when its `activities` extended with `'playback'` are an allowed set for the matched PSK; a connection already declaring `'playback'` is therefore playback-capable exactly when its `activities` are an allowed set. Only a playback-capable connection MAY carry a non-empty `active_roles`, and it MAY do so even when `'playback'` is not currently in `activities`. The client re-evaluates this constraint on every `server/activate` against the persisted `active_roles`: if a later activation changes `activities` so the connection is no longer playback-capable without explicitly sending `active_roles`, the persisted roles are treated as empty rather than the message rejected.
+**Playback-capable connections.** A connection is **playback-capable** when its `activities` extended with `'playback'` are an allowed set for the matched PSK; a connection already declaring `'playback'` is therefore playback-capable exactly when its `activities` are an allowed set. Only a playback-capable connection MAY carry a non-empty `active_roles`, and it MAY do so even when `'playback'` is not currently in `activities`. The client re-evaluates this constraint on every `server/activate` against the persisted `active_roles`: if a later activation changes `activities` so the connection is no longer playback-capable without explicitly sending `active_roles`, the persisted roles are treated as empty rather than the message rejected.
 
-`server/activate` is *admissible* when it satisfies the constraints above. When one is not admissible, the client rejects it, selecting the response by the first rule that applies:
+`server/activate` is **admissible** when it satisfies the constraints above. When one is not admissible, the client rejects it, selecting the response by the first rule that applies:
 
 - If the session is [unpaired](README.md#definitions), the client does not have [unpaired access](pairing.md#unpaired-access) enabled, and enabling unpaired access would make the activation admissible - close the connection with [`client/goodbye`](#client--server-clientgoodbye) reason `'pairing_required'`.
 - If `activities` is not an allowed set for the matched PSK, or `active_roles` is non-empty on a connection that is not playback-capable - close the connection with [`client/goodbye`](#client--server-clientgoodbye) reason `'unauthorized'`.
@@ -416,7 +416,7 @@ A client SHOULD report `available: false` only while it will not yield to Sendsp
 A client becomes unavailable when it reports `available: false`, including in its initial `client/state`.
 
 If the client is in a multi-client group:
-1. Remember the client's current group as its "previous group" (see [switch command cycle](roles/controller/v1.md#switch-command-cycle))
+1. Remember the client's current group as its **previous group** (see [switch command cycle](roles/controller/v1.md#switch-command-cycle))
 2. Move the client to a new solo group (stopped)
    - Send [`group/update`](#server--client-groupupdate) with the new group information
    - Send [`stream/end`](#server--client-streamend) for all active streams, if any

@@ -26,7 +26,7 @@ Clients MUST NOT manually connect to servers while advertising `_sendspin._tcp`.
 
 A client admits one connection at a time. It MAY admit more, as long as at most one admitted connection has `'playback'` in its [`activities`](messaging.md#server--client-serveractivate) and at most one has `'pairing'`. One connection MAY have both.
 
-Clients MUST persistently store the `server_id` of the server that most recently held an admitted connection while `'playback'` was among its `activities` (the "last-playback server").
+Clients MUST persistently store the `server_id` of the server that most recently held an admitted connection while `'playback'` was among its `activities` (the **last-playback server**).
 
 When a new server connects, the client lets the handshake complete before applying admission; the new connection is provisional until its first [`server/activate`](messaging.md#server--client-serveractivate) declares its activities. The client arbitrates that activation and every later one, and MUST NOT arbitrate an activation that is not [admissible](messaging.md#server--client-serveractivate).
 
