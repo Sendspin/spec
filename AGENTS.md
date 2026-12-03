@@ -8,7 +8,7 @@ These are guidelines, not hard rules. When a contributor or maintainer decides o
 - Edit the split source files, never `README.md`, and run `python3 tools/build-readme.py --check` afterwards. [CONTRIBUTING.md](CONTRIBUTING.md) lists the files and the editorial rules every change follows, and [STYLE.md](STYLE.md) the formatting rules.
 - When you describe or apply an existing rule, use its exact terms and conditions. Don't soften a MUST or SHOULD, and don't add a condition the text doesn't have.
 - Before writing new normative text, grep each new term and reuse the spec's existing one.
-- The spec is a release candidate for its first stable release. Prefer changes that existing clients and servers keep working with. A pull request that breaks them ends with the "Breaking changes" section from CONTRIBUTING.md.
+- The spec is a release candidate for its first stable release. Prefer changes that existing clients and servers keep working with. A pull request that breaks them fills in the "Breaking changes" section of the pull request template.
 - Clients see no paused state. A paused group reports `playback_state: 'stopped'` and keeps its metadata and artwork, so don't propose pause rules for clients.
 - The dynamic pairing code is the main pairing method, ahead of the static pairing code and the pairing PSK. Treat its rules as high impact.
 

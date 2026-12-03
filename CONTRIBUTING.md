@@ -49,7 +49,7 @@ Formatting rules, such as how to write a field line or a heading, are in [STYLE.
 
 ## Pull requests
 
-A pull request that changes behavior ends its description with a "Breaking changes" section. It says whether clients, servers or both must update, and which first.
+Fill in the pull request template: it asks for the type of change and, for a change that breaks existing clients or servers, which side updates first.
 
 ## Pre-commit hook
 
