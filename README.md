@@ -1933,7 +1933,7 @@ A visualization message shorter than 9 bytes is a protocol error: the client MUS
 
 Data whose timestamp is already in the past on arrival is dropped; stale visualization frames are never rendered.
 
-`loudness`, `spectrum` bins, and the `f_peak` amplitude use the full `uint16` range 0-65535, where 0 = silence and 65535 = full scale. Values are dB-scaled: -60 dB → 0, 0 dB → 65535, mapped linearly across that range, and levels outside it are clamped. 0 dB is the RMS level of a full-scale square wave, so a full-scale 1 kHz sine wave has a `loudness` of about -3 dB. `loudness` and `f_peak` are A-weighted as defined in IEC 61672-1, `spectrum` bins are not.
+`loudness`, `spectrum` bins, and the `f_peak` amplitude use the full `uint16` range 0-65535, where 0 = silence and 65535 = full scale. Values are dB-scaled: -60 dB → 0, 0 dB → 65535, mapped linearly across that range, and levels outside it are clamped. 0 dB is the RMS level of a full-scale square wave, so a full-scale 1 kHz sine wave has a `loudness` of about -3 dB. `loudness` uses only the K-weighting filter and the -0.691 dB offset of ITU-R BS.1770, and `f_peak` is A-weighted as defined in IEC 61672-1. `spectrum` bins are not weighted.
 
 Servers MUST average the power of the audio channels rather than their samples. Servers SHOULD NOT smooth a value with the values of other windows of audio.
 
@@ -1943,7 +1943,7 @@ Message types `21`, `22`, and `23` are reserved for future visualizer types with
 
 - 2 bytes: `uint16` value
 
-Overall A-weighted loudness in dB (see scaling above). Servers SHOULD measure it over about 40 ms of audio, or over `1 / rate_max` seconds when that is longer, with `rate_max` from [`stream/start`](#server--client-streamstart-visualizer-object).
+Overall K-weighted loudness in dB (see scaling above). Servers SHOULD measure it over about 40 ms of audio, or over `1 / rate_max` seconds when that is longer, with `rate_max` from [`stream/start`](#server--client-streamstart-visualizer-object).
 
 #### `beat` — message type `17`
 
@@ -1976,7 +1976,7 @@ Energy onset event. Fires on any transient (drum hits, cymbal crashes, attacks),
 
 Servers SHOULD check for an onset at least every 20 ms, as follows:
 
-1. Measure the energy of about 40 ms of audio, without A-weighting.
+1. Measure the energy of about 40 ms of audio, without weighting.
 2. Take the rise: how far that energy is above its average over about the preceding 300 ms, in dB.
 3. Send a `peak` when the rise passes about 2 dB, but not within about 80 ms of the previous `peak`.
 4. Set `strength` from the ratio of that energy to its average: 1 at a ratio of about 1.6 (about 2 dB), growing linearly with the ratio to 255 at about 7.6 (about 9 dB).
