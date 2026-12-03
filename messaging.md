@@ -27,13 +27,13 @@ All JSON messages have a `type` field identifying the message and a `payload` ob
 
 **Forward compatibility.** Clients and servers MUST ignore unrecognized `payload` fields (keys not defined for the message) rather than treating them as an error. Clients and servers MUST NOT send fields the specification does not define for the message, other than the `_`-prefixed [application-specific role](README.md#application-specific-roles) objects a message explicitly permits, or support objects in `client/hello` for advertised application-specific role versions (e.g., `player@_experimental_support`).
 
-Clients and servers MUST ignore JSON messages with an unrecognized `type`, provided the message is a valid JSON object with a `type` string and a `payload` object. They MUST also ignore binary messages whose ID they do not implement. These rules apply after the server sends, or the client receives, the initial [`server/activate`](#server--client-serveractivate).
+Clients and servers MUST ignore JSON messages with an unrecognized `type`, provided the message is a valid JSON object with a `type` string and a `payload` object. They MUST also ignore binary messages whose type they do not implement. These rules apply after the server sends, or the client receives, the initial [`server/activate`](#server--client-serveractivate).
 
 During [re-handshake](connection.md#re-handshake), these ignore rules apply only to messages allowed by the re-handshake rules, including valid messages encrypted with the previous session keys and received by the server before Noise message 2.
 
 Before sending messages or fields for a feature added by a future revision of this specification, or a value outside a range or length limit an earlier revision defined, senders MUST confirm support through role activation or explicit capability negotiation. The feature's specified negotiation fields are exempt from this requirement. Optional informational fields added by this specification to existing messages are also exempt if older receivers can ignore them without changing the message's meaning. Not receiving an error does not prove that the receiver understood or acted on the message. Future revisions of this specification MAY define negotiation fields in existing messages that older receivers can ignore. See [Protocol evolution](README.md#protocol-evolution).
 
-Noise authentication and the validation, direction, and sequencing rules for recognized messages still apply. An ID the receiver implements is still recognized when its role is inactive. An unrecognized value in a known field follows that field's rules, not the rule for ignoring unrecognized fields.
+Noise authentication and the validation, direction, and sequencing rules for recognized messages still apply. A binary message type the receiver implements is still recognized when its role is inactive. An unrecognized value in a known field follows that field's rules, not the rule for ignoring unrecognized fields.
 
 **Out-of-range values.** A field value in a recognized message that is outside the fixed range or length limit its definition gives is a protocol error: the receiver MUST close the connection. A field or message with its own rule for such a value follows that rule instead.
 
@@ -68,11 +68,11 @@ WebSocket binary messages are used to send JSON payloads, audio chunks, media ar
 
 Receivers that discard a binary role payload MUST still process Noise messages, follow the fragmentation rules below, and perform the role's required message checks.
 
-### Binary Message ID Structure
+### Binary Message Type Structure
 
-The first byte of every decrypted binary message is its message ID. A binary message whose AEAD plaintext is empty is a protocol error: the receiver MUST close the connection. So is a message with ID `0` whose body is not a valid UTF-8 JSON object with a `type` string and a `payload` object. IDs are assigned from the table below; each role's binary message definitions name the exact IDs it uses.
+The first byte of every decrypted binary message is its **binary message type**. A binary message whose AEAD plaintext is empty is a protocol error: the receiver MUST close the connection. So is a message of type `0` whose body is not a valid UTF-8 JSON object with a `type` string and a `payload` object. Types are assigned from the table below; each role's binary message definitions name the exact types it uses.
 
-| IDs | Assignment |
+| Types | Assignment |
 |---|---|
 | 0 | JSON message body (UTF-8) |
 | 1 | [Fragmentation](#fragmentation) |
@@ -84,9 +84,9 @@ The first byte of every decrypted binary message is its message ID. A binary mes
 | 24-191 | Reserved for future roles |
 | 192-255 | Available for use by [application-specific roles](README.md#application-specific-roles) |
 
-Future roles will be allocated aligned blocks of 4 or 8 IDs from the reserved 24-191 range.
+Future roles will be allocated aligned blocks of 4 or 8 types from the reserved 24-191 range.
 
-**Note:** Role versions share the same binary message IDs (e.g., `player@v1` and `player@v2` both use IDs 4-7).
+**Note:** Role versions share the same binary message types (e.g., `player@v1` and `player@v2` both use types 4-7).
 
 ### Fragmentation
 
@@ -349,9 +349,9 @@ When applying a `server/activate`, the client MUST:
 
 State for roles that remain active at the same version is unchanged.
 
-Servers MUST ignore inactive-role objects in `client/state` and `client/command`, leaving their values unvalidated, without closing solely for their presence, since the client may not yet have received the role removal. Servers MUST discard binary messages whose ID is assigned only to inactive roles. Client-level fields and objects for active roles are processed normally.
+Servers MUST ignore inactive-role objects in `client/state` and `client/command`, leaving their values unvalidated, without closing solely for their presence, since the client may not yet have received the role removal. Servers MUST discard binary messages whose type is assigned only to inactive roles. Client-level fields and objects for active roles are processed normally.
 
-Clients MUST ignore inactive-role objects in `stream/start`, `server/state`, and `server/command`, leaving their values unvalidated, and MUST discard binary messages whose ID is assigned only to inactive roles. Other fields and objects for active roles are processed normally.
+Clients MUST ignore inactive-role objects in `stream/start`, `server/state`, and `server/command`, leaving their values unvalidated, and MUST discard binary messages whose type is assigned only to inactive roles. Other fields and objects for active roles are processed normally.
 
 ### Client → Server: `client/time`
 
