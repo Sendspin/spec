@@ -1956,7 +1956,7 @@ Musical beat event. Bit 0 is only meaningful when [`stream/start`](#server--clie
 - 2 bytes: `uint16` freq - dominant frequency in Hz (0 = no peak detected, amp MUST also be 0)
 - 2 bytes: `uint16` amp - amplitude (see scaling above)
 
-Tracks the dominant FFT bin after A-weighting, which is not always the fundamental: strong harmonics can dominate, so do not treat `f_peak` as the musical note being played. Servers SHOULD compute `f_peak` over about 40 ms of audio.
+Tracks the dominant FFT bin after A-weighting, which is not always the fundamental: strong harmonics can dominate, so do not treat `f_peak` as the musical note being played. A-weighting lowers bass, so `f_peak` favors the frequency that sounds loudest over the one with the most energy. Servers SHOULD compute `f_peak` over about 40 ms of audio.
 
 #### `spectrum` — message type `19`
 
