@@ -14,7 +14,7 @@ Clients announce their presence via mDNS using:
 - TXT record: `path` key specifying the WebSocket endpoint, REQUIRED (recommended value: `/sendspin`)
 - TXT record: `name` key specifying the friendly name of the client (OPTIONAL)
 
-The server discovers available clients through mDNS and connects to each client via WebSocket using the advertised address and path. The server SHOULD only connect to an advertised address that is not a loopback or unspecified address, and only when the advertised `path` matches the `path-absolute` rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.3). The server MUST NOT include an `Origin` header in the upgrade request.
+The server discovers available clients through mDNS and connects to each client via WebSocket using the advertised address and path. The server MUST NOT connect to an advertised loopback or unspecified address (including one in IPv4-mapped IPv6 form), or when the advertised `path` does not match the `path-absolute` rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.3). The server MUST NOT include an `Origin` header in the upgrade request. When it connects to an advertised address, the server MUST NOT follow an HTTP redirect it receives in response to the upgrade request.
 
 The client MUST reject a WebSocket upgrade request to its Sendspin endpoint that carries an `Origin` header.
 
@@ -56,7 +56,7 @@ If clients prefer to initiate the connection instead of waiting for the server t
 - TXT record: `path` key specifying the WebSocket endpoint, REQUIRED (recommended value: `/sendspin`)
 - TXT record: `name` key specifying the friendly name of the server (OPTIONAL)
 
-Clients SHOULD discover the server through mDNS. A client that discovers the server initiates a WebSocket connection using the advertised address and path. The client SHOULD only connect to an advertised address that is not a loopback or unspecified address, and only when the advertised `path` matches the `path-absolute` rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.3).
+Clients SHOULD discover the server through mDNS. A client that discovers the server initiates a WebSocket connection using the advertised address and path. The client MUST NOT connect to an advertised loopback or unspecified address (including one in IPv4-mapped IPv6 form), or when the advertised `path` does not match the `path-absolute` rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.3). When it connects to an advertised address, the client MUST NOT follow an HTTP redirect it receives in response to the upgrade request.
 
 The TXT `name` SHOULD match the `name` the server sends in [`server/hello`](messaging.md#server--client-serverhello). It is only a discovery-time hint; if the two differ, the `server/hello` value is authoritative. The TXT `name` is [plain text](README.md#definitions).
 
