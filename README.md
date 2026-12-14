@@ -307,9 +307,9 @@ Both sides MUST hash the raw message bytes exactly as sent and received, not a r
 
 A server-side failure decided from the cleartext [`client/init`](#client--server-clientinit) alone - an unsupported `version`, an unknown `suite`, or a message that is not valid JSON of the defined shape - is an **init failure**: the server MUST send [`server/error`](#server--client-servererror) with the matching reason, then close the connection. The message is unauthenticated, so even a recognized reason is only a hint for logging and operator display, and the client treats an unrecognized one as [plain text](#definitions).
 
-A `client/init` that parses as JSON of the message envelope and whose `version` is an integer other than `1` is `'unsupported_version'` regardless of its other payload fields, since a future version may define a different shape. Every other shape failure, including input that is not valid JSON, is `'malformed'`; `suite` is checked after `version`, then the remaining fields.
+A `client/init` that parses as JSON of the message envelope and whose `version` is an integer other than `1` is `'unsupported_version'` regardless of its other payload fields, since a future version may define a different shape. Every other shape failure, including input that is not valid JSON, is `'malformed'`; `suite` is checked after `version`, then the remaining fields. A server that closes the connection on a `client/init` beyond a [size or nesting limit](#communication), or on one with a [repeated key](#communication), does so as an init failure with reason `'malformed'`.
 
-Every other handshake-phase failure - a client-side rejection of `server/init`, a handshake timeout, a malformed inner `noise/handshake` payload, a `psk_id` lookup miss without the [Sentinel fallback](#sentinel-fallback), Noise AEAD failure, AEAD failure once in transport mode, or a cleartext message received after switching to transport mode - is a **silent failure**: the detecting side closes the connection without sending any further message.
+Every other handshake-phase failure - a client-side rejection of `server/init`, a handshake timeout, a malformed inner `noise/handshake` payload, any cleartext handshake message other than `client/init` beyond a size or nesting limit or with a repeated key, a `psk_id` lookup miss without the [Sentinel fallback](#sentinel-fallback), Noise AEAD failure, AEAD failure once in transport mode, or a cleartext message received after switching to transport mode - is a **silent failure**: the detecting side closes the connection without sending any further message.
 
 Implementations SHOULD apply a timeout (e.g., 30 seconds) for each side to receive the next expected message during the prologue and Noise-handshake phases.
 
@@ -340,7 +340,7 @@ Once the WebSocket connection is established, the client and the server perform 
 
 The server MUST NOT send other Sendspin messages until it sends the initial [`server/activate`](#server--client-serveractivate), except for [`server/error`](#server--client-servererror) sent in place of `server/init` on an init failure. The client MUST NOT send other Sendspin messages until it receives that activation, except that it MAY send an encrypted [`client/goodbye`](#client--server-clientgoodbye) once the initial Noise handshake has completed. Silent failures defined in [Failure handling](#failure-handling) still close the connection without sending any further message. See [Encryption](#encryption) for cryptographic details.
 
-Cleartext handshake messages (`client/init`, `server/init`, `noise/handshake`, `server/error`) are each sent as one complete WebSocket **text** message containing JSON. After the encrypted channel is established, all messages are sent as WebSocket **binary** messages carrying Noise transport messages.
+Cleartext handshake messages (`client/init`, `server/init`, `noise/handshake`, `server/error`) are each sent as one complete WebSocket **text** message containing JSON. Each MUST NOT exceed 16384 bytes of UTF-8 JSON. A receiver MUST NOT reject one for its size within this limit and MAY close the connection on one that exceeds it. After the encrypted channel is established, all messages are sent as WebSocket **binary** messages carrying Noise transport messages.
 
 WebSocket messages may span multiple RFC 6455 frames. Sendspin operates only on complete WebSocket messages. This WebSocket fragmentation is distinct from Sendspin [fragmentation](#fragmentation).
 
@@ -349,6 +349,10 @@ WebSocket control frames (Ping, Pong, Close; RFC 6455) are not Sendspin messages
 In field definitions, `?` indicates an optional field (e.g., `field?`: type means the field may be omitted).
 
 All JSON messages have a `type` field identifying the message and a `payload` object containing message-specific data. The payload structure varies by message type and is detailed in each message section below.
+
+**Nesting limit:** A JSON message, and the JSON payload inside a [Noise handshake message](#client--server-noisehandshake), MUST NOT nest deeper than 10 levels, where the root object is level 1 and each nested object or array adds one. A receiver MUST NOT reject either for its depth within this limit and MAY close the connection on one that exceeds it.
+
+**Repeated keys:** A sender MUST NOT send a JSON object that has the same key more than once. A receiver MUST either use the last value given for the key, or treat the object as a protocol error and close the connection.
 
 **Message type prefixes:** The prefix before the `/` in a message `type` identifies a group of messages. `client/` and `server/` name the sender. `stream/` groups the messages that control a binary channel from the server to the client, and `client-stream/` those that control a binary channel from the client to the server; the two kinds of channel are independent and have separate lifetimes. `group/`, `pair/`, and `noise/` name a subject. Only `client/`, `server/`, and `client-stream/` imply a direction; for every other prefix each message's definition gives it.
 
@@ -628,7 +632,7 @@ When a role version defines a support object, its key in `client/hello` or `serv
 
 If a role version requires a support object, the server MUST NOT activate that version when the object is missing from `client/hello`.
 
-A `client/hello` MUST NOT nest deeper than 10 levels, where the root object is level 1 and each nested object or array adds one, and MUST NOT exceed 16384 bytes of UTF-8 JSON. Servers MUST NOT reject a `client/hello` for its depth or size within these limits and MAY close the connection on one that exceeds them.
+A `client/hello` MUST NOT exceed 16384 bytes of UTF-8 JSON. Servers MUST NOT reject a `client/hello` for its size within this limit and MAY close the connection on one that exceeds it.
 
 ### <a id="server--client-serveractivate"></a><a id="section-10.7"></a>10.7. Server → Client: `server/activate`
 
