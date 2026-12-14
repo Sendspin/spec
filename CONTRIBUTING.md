@@ -53,7 +53,7 @@ Formatting rules, such as how to write a field line or a heading, are in [STYLE.
 - **Consider security and user experience in every change.** A pull request that trades one for the other says so.
 - **Keep implementation advice in the implementation guide.** The spec states what an implementation does. How to build it, including user experience such as pairing screens, goes in the [implementation guide](https://www.sendspin-audio.com/build/guide/), whose source is https://github.com/Sendspin/sendspin-audio.com.
 - **Keep the protocol minimal.** Specify only what independent clients and servers need to work together. Server policy, content sourcing and user interfaces stay out of the spec.
-- **Rely on the general rules for unknown values.** The forward compatibility and out-of-range rules in [messaging.md](messaging.md) already cover unknown fields and values. A new field adds its own rule only when the general one doesn't fit.
+- **Rely on the general rules for unknown values.** The forward compatibility and invalid field rules in [messaging.md](messaging.md) already cover unknown fields and values. A new field adds its own rule only when the general one doesn't fit.
 - **Keep the reason out of the rule.** Body text states what an implementation does. Why a rule exists goes in the pull request description.
 - **Prefer the smallest change.** Before proposing a rule, quote the existing rules that touch the case in the pull request, and prefer extending one of them over adding a new one. Drop sentences an existing rule already implies, and check that no new sentence contradicts its neighbors.
 - **Leave per-connection scope implied.** Do not add "on the same connection" to a rule.

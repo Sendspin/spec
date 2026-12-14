@@ -346,7 +346,7 @@ WebSocket messages may span multiple RFC 6455 frames. Sendspin operates only on 
 
 WebSocket control frames (Ping, Pong, Close; RFC 6455) are not Sendspin messages: they remain valid at any time, are not encrypted at the Noise layer, and Ping/Pong is the expected connection-liveness mechanism.
 
-In field definitions, `?` indicates an optional field (e.g., `field?`: type means the field may be omitted).
+In field definitions, `?` indicates an optional field (e.g., `field?`: type means the field may be omitted). A field whose definition makes it required under a condition (e.g., "required if `source` is not `'none'`") is required when the condition holds. For a field defined as `integer`, the JSON type is a number whose value has no fractional part, such as `48000` or `48000.0`. `null` is not a valid value of any field: a sender omits an optional field instead.
 
 All JSON messages have a `type` field identifying the message and a `payload` object containing message-specific data. The payload structure varies by message type and is detailed in each message section below.
 
@@ -362,11 +362,11 @@ Clients and servers MUST ignore JSON messages with an unrecognized `type`, provi
 
 During [re-handshake](#re-handshake), these ignore rules apply only to messages allowed by the re-handshake rules, including valid messages encrypted with the previous session keys and received by the server before Noise message 2.
 
-Before sending messages or fields for a feature added by a future revision of this specification, or a value outside a range or length limit an earlier revision defined, senders MUST confirm support through role activation or explicit capability negotiation. The feature's specified negotiation fields are exempt from this requirement. Optional informational fields added by this specification to existing messages are also exempt if older receivers can ignore them without changing the message's meaning. Not receiving an error does not prove that the receiver understood or acted on the message. Future revisions of this specification MAY define negotiation fields in existing messages that older receivers can ignore. See [Protocol evolution](#protocol-evolution).
+Before sending messages or fields for a feature added by a future revision of this specification, or a value outside a range or length limit an earlier revision defined, senders MUST confirm support through role activation or explicit capability negotiation. The same holds for a value of a JSON type an earlier revision did not define for the field, and for a message without a field an earlier revision required. The feature's specified negotiation fields are exempt from this requirement. Optional informational fields added by this specification to existing messages are also exempt if older receivers can ignore them without changing the message's meaning. Not receiving an error does not prove that the receiver understood or acted on the message. Future revisions of this specification MAY define negotiation fields in existing messages that older receivers can ignore. See [Protocol evolution](#protocol-evolution).
 
 Noise authentication and the validation, direction, and sequencing rules for recognized messages still apply. A binary message type the receiver implements is still recognized when its role is inactive. An unrecognized value in a known field follows that field's rules, not the rule for ignoring unrecognized fields.
 
-**Out-of-range values:** A field value in a recognized message that is outside the fixed range or length limit its definition gives is a protocol error: the receiver MUST close the connection. A field or message with its own rule for such a value follows that rule instead.
+**Invalid fields:** A recognized message that lacks a required field, has a field whose JSON type does not match its definition, or has a field value outside the fixed range or length limit its definition gives is a protocol error: the receiver MUST close the connection. A field or message with its own rule for such a case follows that rule instead. An object, entry, or message that another rule tells the receiver to ignore or to treat as absent is left unvalidated.
 
 Message format example:
 
