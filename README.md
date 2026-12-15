@@ -1854,8 +1854,8 @@ The `artwork` object in [`client/state`](#client--server-clientstate) has this s
   - `channels`: object[] - configuration the client wants for each artwork channel, array index is the channel number
     - `source`: 'album' | 'artist' | 'none' - artwork source type
     - `format?`: 'jpeg' | 'png' - image format identifier, required if `source` is not `'none'`
-    - `width?`: integer - requested width in pixels of the delivered image, required if `source` is not `'none'`
-    - `height?`: integer - requested height in pixels of the delivered image, required if `source` is not `'none'`
+    - `width?`: integer - requested width in pixels of the delivered image, at least 1, required if `source` is not `'none'`
+    - `height?`: integer - requested height in pixels of the delivered image, at least 1, required if `source` is not `'none'`
 
 The `channels` array is positional from channel 0 (length 1-4). A channel index the array does not cover is `source: 'none'`, so a client MAY truncate the array after its last active channel, keeping at least one entry.
 
@@ -1879,8 +1879,8 @@ The `artwork` object in [`stream/start`](#server--client-streamstart) has this s
   - `channels`: object[] - configuration for each artwork channel, array index is the channel number
     - `source`: 'album' | 'artist' | 'none' - artwork source type
     - `format?`: 'jpeg' | 'png' - format of the encoded image, required if `source` is not `'none'`
-    - `width?`: integer - width in pixels of the encoded image, required if `source` is not `'none'`
-    - `height?`: integer - height in pixels of the encoded image, required if `source` is not `'none'`
+    - `width?`: integer - width in pixels of the encoded image, at least 1, required if `source` is not `'none'`
+    - `height?`: integer - height in pixels of the encoded image, at least 1, required if `source` is not `'none'`
 
 The `channels` array is positional from channel 0 and never longer than 4. A channel the array does not cover, or whose `source` is `'none'`, is not streamed; the server SHOULD truncate the array after the last streamed channel.
 
