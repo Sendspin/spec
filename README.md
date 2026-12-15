@@ -120,7 +120,7 @@ sequenceDiagram
 - **Pairing code** - a value used in code-based [pairing](#pairing) methods. The static-pairing-code method uses a fixed 8-digit decimal value; the dynamic-pairing-code method uses a per-session generated value, emitted as a 6-digit decimal code or as a QR code (see [Dynamic pairing code flow](#dynamic-pairing-code-flow)).
 - **Factory reset** - returns a device to its manufactured state: credentials and settings the manufacturer provisioned (identity keypair, pairing PSK, static pairing code, a calibrated [output delay](#client--server-clientstate-player-object)) are restored; everything accumulated since, pairing records included, is cleared.
 - **Paired session** - a session keyed by a long-term PSK, meaning the client holds a pairing record for the server. Sessions keyed by the pairing PSK or the Sentinel PSK are **unpaired**, which limits the server to a pairing exchange, or to normal playback and control flows where [unpaired access](#unpaired-access) is enabled. Neither side sends this on the wire: both derive it from the PSK that matched during the [Noise](#encryption) handshake.
-- **Plain text** - a string meant to be read by a person. A receiver MUST NOT interpret it as links or markup, and MUST escape it when embedding it in a format that would.
+- **Plain text** - a string meant to be read by a person. A receiver MUST NOT interpret control characters (`U+0000-U+001f` and `U+007f-U+009f`), links or markup in it, and MUST escape it when passing it to a format or output that would. It MAY remove control characters instead of escaping them.
 
 ## <a id="role-versioning"></a><a id="section-4"></a>4. Role versioning
 
@@ -305,7 +305,7 @@ Both sides MUST hash the raw message bytes exactly as sent and received, not a r
 
 ### <a id="failure-handling"></a><a id="section-7.7"></a>7.7. Failure handling
 
-A server-side failure decided from the cleartext [`client/init`](#client--server-clientinit) alone - an unsupported `version`, an unknown `suite`, or a message that is not valid JSON of the defined shape - is an **init failure**: the server MUST send [`server/error`](#server--client-servererror) with the matching reason, then close the connection. The message is unauthenticated, so the reason is a hint for logging and operator display.
+A server-side failure decided from the cleartext [`client/init`](#client--server-clientinit) alone - an unsupported `version`, an unknown `suite`, or a message that is not valid JSON of the defined shape - is an **init failure**: the server MUST send [`server/error`](#server--client-servererror) with the matching reason, then close the connection. The message is unauthenticated, so even a recognized reason is only a hint for logging and operator display, and the client treats an unrecognized one as [plain text](#definitions).
 
 A `client/init` that parses as JSON of the message envelope and whose `version` is an integer other than `1` is `'unsupported_version'` regardless of its other payload fields, since a future version may define a different shape. Every other shape failure, including input that is not valid JSON, is `'malformed'`; `suite` is checked after `version`, then the remaining fields.
 
@@ -587,6 +587,8 @@ Sent by the server in place of [`server/init`](#server--client-serverinit) when 
   - `'unsupported_version'` - the client's `version` is not one the server implements
   - `'unsupported_suite'` - the client's `suite` is not one the server implements
   - `'malformed'` - `client/init` is not valid JSON of the defined shape
+
+The client MUST close the connection on receiving `server/error`. An unrecognized `reason` is [plain text](#definitions) from an unauthenticated peer: a client that shows or logs it labels it as text the server sent.
 
 ### <a id="server--client-serverhello"></a><a id="section-10.5"></a>10.5. Server → Client: `server/hello`
 

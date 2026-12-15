@@ -261,6 +261,8 @@ Sent by the server in place of [`server/init`](#server--client-serverinit) when 
   - `'unsupported_suite'` - the client's `suite` is not one the server implements
   - `'malformed'` - `client/init` is not valid JSON of the defined shape
 
+The client MUST close the connection on receiving `server/error`. An unrecognized `reason` is [plain text](README.md#definitions) from an unauthenticated peer: a client that shows or logs it labels it as text the server sent.
+
 ### Server → Client: `server/hello`
 
 First message sent by the server after the initial Noise handshake completes. Sent once per connection as an encrypted message (binary message, message type `0`).
