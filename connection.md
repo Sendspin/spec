@@ -35,10 +35,11 @@ An activation conflicts with another admitted connection when it declares an act
 - `'playback'`
 - `'pairing'`
 
-A connection with empty `activities` ranks lowest. The activating connection wins when it ranks higher or equal, and loses when it ranks lower. Two exceptions:
+A connection with empty `activities` ranks lowest. The activating connection wins when it ranks higher or equal, and loses when it ranks lower. Three exceptions:
 
 - A connection with a [pairing attempt](pairing.md#entering-and-leaving-pairing) in progress is not displaced: the activating connection loses against it.
 - When both connections have empty `activities`, the activating connection wins only if its `server_id` matches the last-playback server (and the other's does not).
+- When the activation declares `'playback'` and the other connection has `'playback'` in its `activities`, the activating connection loses if its session is [unpaired](README.md#definitions) and the other's is paired.
 
 The client applies an activation that conflicts with no connection or wins against every connection it conflicts with, admitting its connection if provisional, and displaces those connections. Otherwise it rejects the activating connection.
 
