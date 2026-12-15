@@ -4,7 +4,7 @@ Sendspin has two standard ways to establish connections: server-initiated and cl
 
 Servers MUST support both methods described below. Clients MUST use exactly one of the two methods at a time, advertising or discovering accordingly.
 
-Connections to an address advertised via mDNS MUST use plain `ws://`. Confidentiality and integrity are provided end to end by the [Noise layer](#encryption) inside the WebSocket payloads.
+Connections to an address advertised via mDNS MUST use plain `ws://`. The [Noise layer](#encryption) inside the WebSocket payloads provides confidentiality and integrity on every connection, and authenticates both sides on a [paired session](README.md#definitions).
 
 ### Server-initiated connections
 
@@ -70,11 +70,11 @@ Unlike server-initiated connections, servers cannot reclaim clients by reconnect
 
 ## Encryption
 
-All Sendspin connections use end-to-end encryption based on the [Noise Protocol Framework](https://noiseprotocol.org/noise.html).
+All Sendspin connections are encrypted with the [Noise Protocol Framework](https://noiseprotocol.org/noise.html). A [paired session](README.md#definitions) also authenticates both sides, and the [Sentinel PSK](#pre-shared-key) provides no authentication on its own.
 
 ### Pattern
 
-Sendspin uses the `KKpsk2` Noise pattern. Both static keys are pre-known to both parties (the `client_id` of the client and the `server_id` of the server are the static public keys), and a [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
+Sendspin uses the `KKpsk2` Noise pattern. Both static keys are known to both parties before the handshake, because [`client/init`](messaging.md#client--server-clientinit) and [`server/init`](messaging.md#server--client-serverinit) carry them (the `client_id` of the client and the `server_id` of the server are the static public keys). A [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
 
 The **server is the Noise initiator**, the **client is the Noise responder**, regardless of which side initiated the WebSocket connection.
 
