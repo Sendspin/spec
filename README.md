@@ -1491,7 +1491,7 @@ Several speakers MAY play the same channel, such as two subwoofers. A `channel` 
 
 - Forms a multichannel group only from players that list `'set_multichannel_group'` in `supported_commands`, and gives a player more than one speaker only when its `supported_formats` include a format with that many channels. It draws a new `id` and sends `'set_multichannel_group'` to every member. The `id` stays the same while the multichannel group exists, also when its name, members, or channels change.
 - Treats the players that report the same `id` as one multichannel group, including one that another server formed or that was set up on the players. It uses the reported values and does not ask the operator to set up the multichannel group again.
-- Plays to a multichannel group by putting its available members in one [group](#definitions). Leaving that group, through `available: false`, `client/leave`, or `'switch'`, follows the same rules as for any client and does not remove a member from its multichannel group.
+- Plays to a multichannel group by putting its available members in one [group](#definitions). Leaving that group, through `available: false` or `client/leave`, follows the same rules as for any client and does not remove a member from its multichannel group. A `'switch'` from a member moves the available members together.
 - Sends each member a stream with one channel per entry of its `speakers`, carrying their channels in that order. A member with a single speaker MAY instead get a stream with more channels that all carry its channel.
 - Keeps the multichannel group while a member is disconnected or unavailable. When no available member plays a channel of the audio, the server SHOULD either mix that channel into the channels of the other members or send a member the stream it would get outside a multichannel group. For example, while one player of a stereo pair is away, the other plays both channels.
 - Removes a multichannel group by sending every member a `'set_multichannel_group'` without `multichannel_group`, and removes a single member the same way. A member that misses a change to its multichannel group while disconnected still reports the old values when it comes back, and the server SHOULD then send it the change. A multichannel group whose members do not list `'set_multichannel_group'` can only be changed on the device.
@@ -1760,12 +1760,14 @@ This ensures that when setting group volume to 100%, all players will reach 100%
 
 #### <a id="switch-command-cycle"></a><a id="section-16.1.2"></a>16.1.2. Switch command cycle
 
-**Previous group priority:** If the client is still in the solo group it was moved to on becoming unavailable (`available: false`) or on sending [`client/leave`](#client--server-clientleave), the `'switch'` command prioritizes rejoining the previous group.
+**Multichannel groups:** The server moves the other available clients it counts as members of this client's [multichannel group](#definitions) together with this client, and applies the rules below to them as one client.
+
+**Previous group priority:** If the client, or a client moved with it, is still in the solo group it was moved to on becoming unavailable (`available: false`) or on sending [`client/leave`](#client--server-clientleave), the `'switch'` command prioritizes rejoining the previous group of this client, or else of a client moved with it.
 
 For clients **with** the `player` role, the cycle includes:
 1. Multi-client groups that are currently playing
 2. Single-client groups (other players playing alone)
-3. A solo group containing only this client
+3. A group containing only this client and the clients moved with it
 
 For clients **without** the `player` role, the cycle includes:
 1. Multi-client groups that are currently playing
