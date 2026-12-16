@@ -120,7 +120,7 @@ sequenceDiagram
 - **Pairing code** - a value used in code-based [pairing](#pairing) methods. The static-pairing-code method uses a fixed 8-digit decimal value; the dynamic-pairing-code method uses a per-session generated value, emitted as a 6-digit decimal code or as a QR code (see [Dynamic pairing code flow](#dynamic-pairing-code-flow)).
 - **Factory reset** - returns a device to its manufactured state: credentials and settings the manufacturer provisioned (identity keypair, pairing PSK, static pairing code, a calibrated [output delay](#client--server-clientstate-player-object)) are restored; everything accumulated since, pairing records included, is cleared.
 - **Paired session** - a session keyed by a long-term PSK, meaning the client holds a pairing record for the server. Sessions keyed by the pairing PSK or the Sentinel PSK are **unpaired**, which limits the server to a pairing exchange, or to normal playback and control flows where [unpaired access](#unpaired-access) is enabled. Neither side sends this on the wire: both derive it from the PSK that matched during the [Noise](#encryption) handshake.
-- **Plain text** - a string meant to be read by a person. A receiver MUST NOT interpret control characters (`U+0000-U+001f` and `U+007f-U+009f`), links or markup in it, and MUST escape it when passing it to a format or output that would. It MAY remove control characters instead of escaping them.
+- **Plain text** - a string meant to be read by a person. A receiver MUST remove or replace control characters (`U+0000-U+001f` and `U+007f-U+009f`) in it, MUST NOT interpret it as links or markup, and MUST escape it when embedding it in a format that would.
 
 ## <a id="role-versioning"></a><a id="section-4"></a>4. Role versioning
 
