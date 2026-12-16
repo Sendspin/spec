@@ -113,7 +113,7 @@ sequenceDiagram
 - **Group** - a group of clients. Each client belongs to exactly one group, and every group has at least one client. Every group has a unique identifier. Each group has the following states: list of member clients, volume, mute, and playback state
 - **Multichannel group** - players that together play one multichannel layout, such as a stereo pair or a 5.1 system, each playing one or more of its channels. Unlike a group, a multichannel group is stored on each of its members and stays when a server restarts, so every server can find it. A server plays to a multichannel group by putting its available members in one group
 - **Stream** - client-specific details on how binary data is formatted and sent in either direction. Each role's stream is managed separately. For server-to-client streams, each client receives its own independently encoded stream based on its capabilities and preferences. For players, the server sends audio chunks as far ahead as the client's buffer capacity allows. For artwork clients, the server sends album artwork and other visual images through the stream
-- **CSPRNG** - a cryptographically secure pseudorandom number generator seeded with sufficient entropy ([RFC 4086](https://www.rfc-editor.org/rfc/rfc4086)); a hardware RNG qualifies
+- **CSPRNG** - a cryptographically secure pseudorandom number generator seeded with sufficient entropy ([RFC 4086](https://www.rfc-editor.org/rfc/rfc4086)); a hardware RNG qualifies while it runs under the conditions its documentation gives for cryptographic use
 - **Identity** - a Curve25519 keypair used to identify a client or server in the [Noise](#encryption) handshake. The base64url-encoded public key (43 characters, no padding) serves as the `client_id` or `server_id`. Persistent across reboots. The private key MUST be drawn from a CSPRNG.
 - **Long-term PSK** - a 32-byte pre-shared symmetric secret established during [pairing](#pairing) and mixed into the [Noise](#encryption) handshake state for every subsequent connection. MUST be drawn from a CSPRNG.
 - **Pairing PSK** - a 32-byte symmetric secret used as the PSK in the [pairing PSK method](#pairing). It is always distributed alongside the client's static public key (`client_id`), which the server needs to verify the client identity. The operator enters it into the server as a [pairing token](#pairing-token), copied as text or scanned as a QR code. Distinct from the long-term PSK that pairing produces. MUST be drawn from a CSPRNG.
@@ -166,7 +166,7 @@ Sendspin has two standard ways to establish connections: server-initiated and cl
 
 Servers MUST support both methods described below. Clients MUST use exactly one of the two methods at a time, advertising or discovering accordingly.
 
-Connections to an address advertised via mDNS MUST use plain `ws://`. Confidentiality and integrity are provided end to end by the [Noise layer](#encryption) inside the WebSocket payloads.
+Connections to an address advertised via mDNS MUST use plain `ws://`. The [Noise layer](#encryption) inside the WebSocket payloads provides confidentiality and integrity on every connection, and authenticates both sides on a [paired session](#definitions).
 
 ### <a id="server-initiated-connections"></a><a id="section-6.1"></a>6.1. Server-initiated connections
 
@@ -233,11 +233,11 @@ Unlike server-initiated connections, servers cannot reclaim clients by reconnect
 
 ## <a id="encryption"></a><a id="section-7"></a>7. Encryption
 
-All Sendspin connections use end-to-end encryption based on the [Noise Protocol Framework](https://noiseprotocol.org/noise.html).
+All Sendspin connections are encrypted with the [Noise Protocol Framework](https://noiseprotocol.org/noise.html). A [paired session](#definitions) also authenticates both sides, and the [Sentinel PSK](#pre-shared-key) provides no authentication on its own.
 
 ### <a id="pattern"></a><a id="section-7.1"></a>7.1. Pattern
 
-Sendspin uses the `KKpsk2` Noise pattern. Both static keys are pre-known to both parties (the `client_id` of the client and the `server_id` of the server are the static public keys), and a [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
+Sendspin uses the `KKpsk2` Noise pattern. Both static keys are known to both parties before the handshake, because [`client/init`](#client--server-clientinit) and [`server/init`](#server--client-serverinit) carry them (the `client_id` of the client and the `server_id` of the server are the static public keys). A [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
 
 The **server is the Noise initiator**, the **client is the Noise responder**, regardless of which side initiated the WebSocket connection.
 
