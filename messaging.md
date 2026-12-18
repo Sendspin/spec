@@ -121,7 +121,7 @@ Binary audio chunks contain timestamps in the server's time domain indicating wh
 
 Each [`server/time`](#server--client-servertime) response provides the four timestamps needed by the filter: the client's transmitted timestamp, the server's received timestamp, the server's transmitted timestamp, and the client's receive time (see [Receive timestamps](#receive-timestamps)). Clients feed these into the [time filter update](#time-filter-update) and use [`compute_client_time`](#time-conversion) to convert server timestamps to local clock values for playback scheduling.
 
-A client whose `player` or `source` role is active MUST NOT send its initial `client/state` until its time filter's `count` is at least 1.
+A client that lists a version of `player`, `source`, `artwork`, `visualizer`, `metadata`, or `color` in [`supported_roles`](#client--server-clienthello) MUST NOT send its initial `client/state` until its time filter's `count` is at least 1.
 
 ### Time filter
 
@@ -374,7 +374,7 @@ For synchronization, all timing is relative to the server's monotonic clock. The
 
 The client sends state updates to the server. Contains client-level state and role-specific state objects.
 
-Sent once the client is ready to report its operational status (`available`), and whenever any state changes thereafter. A client whose `player` or `source` role is active sends its initial `client/state` only after it has established [clock synchronization](#clock-synchronization). When a role that defines a state object becomes active in `active_roles`, the client MUST send an update that includes that role's object. The server MUST NOT send that role's binary data until it has received that object. For a role that defines no state object, the client's initial `client/state` opens its binary data instead. On reactivation, such roles use the latest reported `available` without requiring a new `client/state`.
+Sent once the client is ready to report its operational status (`available`), and whenever any state changes thereafter. The initial `client/state` is subject to the [clock synchronization](#clock-synchronization) requirements. When a role that defines a state object becomes active in `active_roles`, the client MUST send an update that includes that role's object. The server MUST NOT send that role's binary data until it has received that object. For a role that defines no state object, the client's initial `client/state` opens its binary data instead. On reactivation, such roles use the latest reported `available` without requiring a new `client/state`.
 
 A client whose `active_roles` are non-empty sends the initial `client/state` even when none of its roles defines a state object.
 
@@ -451,9 +451,9 @@ Every message MUST carry the full state of each role object it includes. Omittin
 
 After a `server/activate` adds or re-adds a role that defines a `server/state` object, the server MUST promptly send a `server/state` containing that role's current state. The server MUST NOT activate such a role until it can provide a complete state object as defined by that role, and MUST deactivate it if it can no longer do so.
 
-The server MUST promptly report changes to active roles' `server/state` objects. Scheduled updates taking effect and playback progress advancing as reported require no new message.
+The server MUST promptly report changes to active roles' `server/state` objects. The server need not send a new message when a scheduled update it already sent to the client takes effect or when playback progress advances as reported.
 
-The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows.
+The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows. Until the server receives the initial [`client/state`](#client--server-clientstate), it MUST NOT send a `metadata` or `color` object with a future `timestamp`.
 
 - `metadata?`: object - only if the `metadata` role is active ([see metadata state object details](roles/metadata/v1.md#server--client-serverstate-metadata-object))
 - `controller?`: object - only if the `controller` role is active ([see controller state object details](roles/controller/v1.md#server--client-serverstate-controller-object))
