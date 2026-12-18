@@ -159,6 +159,6 @@ The server initiates, as in the original handshake. The two [`noise/handshake`](
 
 The server MUST NOT start new application messages after sending Noise message 1, nor the client after receiving it, except for the handshake and `server/activate`. This restriction ends when the server sends, or the client receives, the new `server/activate`.
 
-The server MUST tolerate valid old-key application messages received before Noise message 2, since the client may have sent them before receiving message 1. It MAY discard them without processing or responding.
+The server MUST tolerate valid old-key application messages received before Noise message 2, since the client may have sent them before receiving message 1. Of these messages, the server MUST process [`client/state`](messaging.md#client--server-clientstate), [`client-stream/start`](messaging.md#client--server-client-streamstart), and [`client-stream/end`](messaging.md#client--server-client-streamend) in delivery order under the activation in effect before the re-handshake. It MAY discard the others without processing or responding.
 
 Connection state, such as open streams with their buffered data or the [time filter](messaging.md#clock-synchronization), persists across a re-handshake; only the session keys and what the handshake itself derives change.
