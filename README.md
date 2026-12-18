@@ -113,7 +113,7 @@ sequenceDiagram
 - **Group** - a group of clients. Each client belongs to exactly one group, and every group has at least one client. Every group has a unique identifier. Each group has the following states: list of member clients, volume, mute, and playback state
 - **Multichannel group** - players that together play one multichannel layout, such as a stereo pair or a 5.1 system, each playing one or more of its channels. Unlike a group, a multichannel group is stored on each of its members and stays when a server restarts, so every server can find it. A server plays to a multichannel group by putting its available members in one group
 - **Stream** - client-specific details on how binary data is formatted and sent in either direction. Each role's stream is managed separately. For server-to-client streams, each client receives its own independently encoded stream based on its capabilities and preferences. For players, the server sends audio chunks as far ahead as the client's buffer capacity allows. For artwork clients, the server sends album artwork and other visual images through the stream
-- **CSPRNG** - a cryptographically secure pseudorandom number generator seeded with sufficient entropy ([RFC 4086](https://www.rfc-editor.org/rfc/rfc4086)); a hardware RNG qualifies
+- **CSPRNG** - a cryptographically secure pseudorandom number generator seeded with sufficient entropy ([RFC 4086](https://www.rfc-editor.org/rfc/rfc4086)); a hardware RNG qualifies while it runs under the conditions its documentation gives for cryptographic use
 - **Identity** - a Curve25519 keypair used to identify a client or server in the [Noise](#encryption) handshake. The base64url-encoded public key (43 characters, no padding) serves as the `client_id` or `server_id`. Persistent across reboots. The private key MUST be drawn from a CSPRNG.
 - **Long-term PSK** - a 32-byte pre-shared symmetric secret established during [pairing](#pairing) and mixed into the [Noise](#encryption) handshake state for every subsequent connection. MUST be drawn from a CSPRNG.
 - **Pairing PSK** - a 32-byte symmetric secret used as the PSK in the [pairing PSK method](#pairing). It is always distributed alongside the client's static public key (`client_id`), which the server needs to verify the client identity. The operator enters it into the server as a [pairing token](#pairing-token), copied as text or scanned as a QR code. Distinct from the long-term PSK that pairing produces. MUST be drawn from a CSPRNG.
@@ -166,7 +166,7 @@ Sendspin has two standard ways to establish connections: server-initiated and cl
 
 Servers MUST support both methods described below. Clients MUST use exactly one of the two methods at a time, advertising or discovering accordingly.
 
-Connections to an address advertised via mDNS MUST use plain `ws://`. Confidentiality and integrity are provided end to end by the [Noise layer](#encryption) inside the WebSocket payloads.
+Connections to an address advertised via mDNS MUST use plain `ws://`. The [Noise layer](#encryption) inside the WebSocket payloads provides confidentiality and integrity on every connection, and authenticates both sides on a [paired session](#definitions).
 
 ### <a id="server-initiated-connections"></a><a id="section-6.1"></a>6.1. Server-initiated connections
 
@@ -176,7 +176,7 @@ Clients announce their presence via mDNS using:
 - TXT record: `path` key specifying the WebSocket endpoint, REQUIRED (recommended value: `/sendspin`)
 - TXT record: `name` key specifying the friendly name of the client (OPTIONAL)
 
-The server discovers available clients through mDNS and connects to each client via WebSocket using the advertised address and path. The server SHOULD only connect to an advertised address that is not a loopback or unspecified address, and only when the advertised `path` matches the `path-absolute` rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.3). The server MUST NOT include an `Origin` header in the upgrade request.
+The server discovers available clients through mDNS and connects to each client via WebSocket using the advertised address and path. The server MUST NOT connect to an advertised loopback or unspecified address (including one in IPv4-mapped IPv6 form), or when the advertised `path` does not match the `path-absolute` rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.3). The server MUST NOT include an `Origin` header in the upgrade request. When it connects to an advertised address, the server MUST NOT follow an HTTP redirect it receives in response to the upgrade request.
 
 The client MUST reject a WebSocket upgrade request to its Sendspin endpoint that carries an `Origin` header.
 
@@ -218,7 +218,7 @@ If clients prefer to initiate the connection instead of waiting for the server t
 - TXT record: `path` key specifying the WebSocket endpoint, REQUIRED (recommended value: `/sendspin`)
 - TXT record: `name` key specifying the friendly name of the server (OPTIONAL)
 
-Clients SHOULD discover the server through mDNS. A client that discovers the server initiates a WebSocket connection using the advertised address and path. The client SHOULD only connect to an advertised address that is not a loopback or unspecified address, and only when the advertised `path` matches the `path-absolute` rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.3).
+Clients SHOULD discover the server through mDNS. A client that discovers the server initiates a WebSocket connection using the advertised address and path. The client MUST NOT connect to an advertised loopback or unspecified address (including one in IPv4-mapped IPv6 form), or when the advertised `path` does not match the `path-absolute` rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-3.3). When it connects to an advertised address, the client MUST NOT follow an HTTP redirect it receives in response to the upgrade request.
 
 The TXT `name` SHOULD match the `name` the server sends in [`server/hello`](#server--client-serverhello). It is only a discovery-time hint; if the two differ, the `server/hello` value is authoritative. The TXT `name` is [plain text](#definitions).
 
@@ -232,11 +232,11 @@ Unlike server-initiated connections, servers cannot reclaim clients by reconnect
 
 ## <a id="encryption"></a><a id="section-7"></a>7. Encryption
 
-All Sendspin connections use end-to-end encryption based on the [Noise Protocol Framework](https://noiseprotocol.org/noise.html).
+All Sendspin connections are encrypted with the [Noise Protocol Framework](https://noiseprotocol.org/noise.html). A [paired session](#definitions) also authenticates both sides, and the [Sentinel PSK](#pre-shared-key) provides no authentication on its own.
 
 ### <a id="pattern"></a><a id="section-7.1"></a>7.1. Pattern
 
-Sendspin uses the `KKpsk2` Noise pattern. Both static keys are pre-known to both parties (the `client_id` of the client and the `server_id` of the server are the static public keys), and a [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
+Sendspin uses the `KKpsk2` Noise pattern. Both static keys are known to both parties before the handshake, because [`client/init`](#client--server-clientinit) and [`server/init`](#server--client-serverinit) carry them (the `client_id` of the client and the `server_id` of the server are the static public keys). A [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
 
 The **server is the Noise initiator**, the **client is the Noise responder**, regardless of which side initiated the WebSocket connection.
 
@@ -633,7 +633,7 @@ A `client/hello` MUST NOT nest deeper than 10 levels, where the root object is l
 Declares the server's current purpose on this connection. Sent as an encrypted message (binary message, message type `0`). MAY be re-sent to change the activity set, active roles, or pairing parameters, subject to the activation and pairing rules.
 
 - `activities`: ('playback' | 'pairing')[] - the set of currently-active purposes on this connection. MAY be empty. Members are unordered and unique
-- `active_roles?`: string[] - versioned roles that are active for this client (e.g., `player@v1`, `controller@v1`), required on the first `server/activate`. Persists across subsequent `server/activate` messages that omit it. MUST be empty on connections not capable of playback (see below). A client treats a first `server/activate` that omits it as carrying an empty `active_roles`
+- `active_roles?`: string[] - versioned roles that are active for this client (e.g., `player@v1`, `controller@v1`), drawn from the client's `supported_roles`, required on the first `server/activate`. Persists across subsequent `server/activate` messages that omit it. MUST be empty on connections not capable of playback (see below). A client treats a first `server/activate` that omits it as carrying an empty `active_roles`
 - `pairing?`: object - parameters of the pairing attempt this activation admits, required if `'pairing'` is in `activities`, absent otherwise. A client ignores this field when `activities` does not include `'pairing'`
   - `method`: 'dynamic_pairing_code' | 'pairing_psk' | 'static_pairing_code' - pairing method the server picked, drawn from the client's `supported_pair_methods`
   - `format?`: 'digits' | 'qr_code' - the dynamic [emission format](#dynamic-pairing-code-flow), drawn from the client's `dynamic_pairing_code` descriptor, required if `method` is `'dynamic_pairing_code'`, absent otherwise. The server selects `'qr_code'` only when its operator interface can scan a QR code
@@ -655,7 +655,7 @@ When `'pairing'` is in `activities`, `pairing.method` MUST be `'pairing_psk'` if
 `server/activate` is **admissible** when it satisfies the constraints above. When one is not admissible, the client rejects it, selecting the response by the first rule that applies:
 
 - If the session is [unpaired](#definitions), the client does not have [unpaired access](#unpaired-access) enabled, and enabling unpaired access would make the activation admissible - close the connection with [`client/goodbye`](#client--server-clientgoodbye) reason `'pairing_required'`.
-- If `activities` is not an allowed set for the matched PSK, or `active_roles` is non-empty on a connection that is not playback-capable - close the connection with [`client/goodbye`](#client--server-clientgoodbye) reason `'unauthorized'`.
+- If `activities` is not an allowed set for the matched PSK, `active_roles` names a role the client did not list in `supported_roles`, or `active_roles` is non-empty on a connection that is not playback-capable - close the connection with [`client/goodbye`](#client--server-clientgoodbye) reason `'unauthorized'`.
 - If `'pairing'` is in `activities` with a `pairing.method` the matched PSK disallows or the client does not currently offer, or a `pairing.format` the client does not currently offer - reply with [`pair/abort`](#client--server-pairabort) reason `'method_not_supported'`, leaving the connection open.
 
 **Worked example (`'pairing_required'`):** A Sentinel-keyed connection to a client with unpaired access disabled receives `activities: ['playback']` and `active_roles: ['player@v1']`. Under a hypothetical `unpaired_access: enabled`, `['playback']` would be an allowed set for the Sentinel PSK and the connection would be playback-capable, so the activation would be admissible: the client closes with `'pairing_required'`.
@@ -1359,6 +1359,8 @@ The `player@v1_support` object in [`client/hello`](#client--server-clienthello) 
     - `bit_depth`: integer - bit depth for this format (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, ignored for `'opus'`
   - `buffer_capacity`: integer - maximum total size in bytes of outstanding audio chunks, as defined in [Player buffer accounting](#player-buffer-accounting)
 
+A format is one of the `supported_formats` entries when an entry has the same `codec`, `channels` and `sample_rate`, and for `'pcm'` and `'flac'` the same `bit_depth`.
+
 Servers MUST support `'flac'` at every combination of a `bit_depth` of 16 or 24, 1 or 2 `channels`, and a `sample_rate` of 44100 or 48000, MUST support `'pcm'` at the same combinations with a `bit_depth` of 16, and MAY support other formats, including `'opus'`. Players are not told which codecs a server supports; the server selects only among the formats it can produce, as described below. A server that can produce none of the `supported_formats` entries SHOULD NOT activate `player@v1`.
 
 **Note:** Opus is covered by third-party patents. Implementers that ship `'opus'` in a commercial product are responsible for any license fees that apply; the patent pool does not target open-source software distributed independently from a hardware device.
@@ -1370,7 +1372,7 @@ For each [`stream/start`](#server--client-streamstart) the server SHOULD select 
 **Codec framing:** Each binary audio chunk carries whole codec units; a unit never spans chunks. Per codec:
 
 - `'pcm'` - any whole number of PCM frames (one frame = one sample across all channels), interleaved by channel, encoded per the convention above. `codec_header` is absent.
-- `'flac'` - one or more complete FLAC frames. `codec_header` is required and carries the `fLaC` stream marker followed by the STREAMINFO metadata block.
+- `'flac'` - one or more complete FLAC frames. `codec_header` is required and decodes to exactly 42 bytes: the `fLaC` stream marker followed by a STREAMINFO metadata block whose sample rate, channels and bit depth match [`stream/start`](#server--client-streamstart). Any other `codec_header` is a protocol error: the client MUST close the connection. The client MUST ignore the block's last-metadata-block flag.
 - `'opus'` - exactly one Opus packet ([RFC 6716](https://www.rfc-editor.org/rfc/rfc6716)) per chunk, with no container. `codec_header` is absent; the decoder is configured from the negotiated `sample_rate` and `channels` in [`stream/start`](#server--client-streamstart).
 
 `codec_header` uses standard Base64 ([RFC 4648 section 4](https://www.rfc-editor.org/rfc/rfc4648#section-4), padding included).
@@ -1390,7 +1392,7 @@ The `player` object in [`client/state`](#client--server-clientstate) has this st
   - `required_lead_time_ms`: integer - minimum startup lead time in milliseconds (e.g., codec init, decode warmup, audio backend buffering, DAC latency), non-negative. Measured from the server transmit time of the start/restart trigger (the `server_transmitted` field in [`stream/start`](#server--client-streamstart) or [`stream/clear`](#server--client-streamclear)) to the playback timestamp of the first audio chunk that can be played in full. The server treats this as a hint and MAY give less lead, except for a `stream/clear` with `from_timestamp` (see [Server audio send constraints](#server-audio-send-constraints))
   - `min_buffer_ms`: integer - requested minimum ongoing buffer duration in milliseconds, range 0-5000, during playback (primarily for live streams), used to absorb network jitter and ongoing decode/playback timing variance. See [Measuring timing parameters](#client--server-clientstate-player-object)
   - `supported_commands`: string[] - subset of: `'volume'`, `'mute'`, `'set_output_delay'`, `'set_multichannel_group'`, empty when the player accepts no commands
-  - `format?`: object - the format the player currently prefers, which MUST be one of the entries in [`supported_formats`](#client--server-clienthello-playerv1-support-object), absent when it has no overridden preference. See [format-selection rules](#client--server-clienthello-playerv1-support-object)
+  - `format?`: object - the format the player currently prefers, which MUST be one of the entries in [`supported_formats`](#client--server-clienthello-playerv1-support-object), absent when it has no overridden preference. Servers MUST treat a `format` that is not one of these entries as absent. See [format-selection rules](#client--server-clienthello-playerv1-support-object)
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST treat a `format` whose `codec` they do not recognize as absent
     - `channels`: integer - number of channels (e.g., 1 = mono, 2 = stereo)
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100, 48000)
@@ -1439,7 +1441,7 @@ The `player` object in [`stream/start`](#server--client-streamstart) has this st
   - `bit_depth`: integer - bit depth to be used; ignored for `'opus'`
   - `codec_header?`: string - codec header encoded as standard Base64, if necessary (e.g., FLAC)
 
-The format MUST be one the client listed in its [`supported_formats`](#client--server-clienthello-playerv1-support-object).
+The format MUST be one the client listed in its [`supported_formats`](#client--server-clienthello-playerv1-support-object). A `stream/start` whose format is not one of the `supported_formats` entries is a protocol error: the client MUST close the connection.
 
 When the `player` object changes the format of an active stream, chunks sent before this message are in the previous format and chunks sent after it are in the new format. Servers SHOULD timestamp the first chunk in the new format to start where the last chunk in the previous format ends on the existing timeline, MUST NOT timestamp it to start earlier, and MUST NOT resend audio already sent.
 
@@ -1495,7 +1497,7 @@ Several speakers MAY play the same channel, such as two subwoofers. A `channel` 
 
 - Forms a multichannel group only from players that list `'set_multichannel_group'` in `supported_commands`, and gives a player more than one speaker only when its `supported_formats` include a format with that many channels. It draws a new `id` and sends `'set_multichannel_group'` to every member. The `id` stays the same while the multichannel group exists, also when its name, members, or channels change.
 - Treats the players that report the same `id` as one multichannel group, including one that another server formed or that was set up on the players. It uses the reported values and does not ask the operator to set up the multichannel group again.
-- Plays to a multichannel group by putting its available members in one [group](#definitions). Leaving that group, through `available: false`, `client/leave`, or `'switch'`, follows the same rules as for any client and does not remove a member from its multichannel group.
+- Plays to a multichannel group by putting its available members in one [group](#definitions). Leaving that group, through `available: false` or `client/leave`, follows the same rules as for any client and does not remove a member from its multichannel group. A `'switch'` from a member moves the available members together.
 - Sends each member a stream with one channel per entry of its `speakers`, carrying their channels in that order. A member with a single speaker MAY instead get a stream with more channels that all carry its channel.
 - Keeps the multichannel group while a member is disconnected or unavailable. When no available member plays a channel of the audio, the server SHOULD either mix that channel into the channels of the other members or send a member the stream it would get outside a multichannel group. For example, while one player of a stereo pair is away, the other plays both channels.
 - Removes a multichannel group by sending every member a `'set_multichannel_group'` without `multichannel_group`, and removes a single member the same way. A member that misses a change to its multichannel group while disconnected still reports the old values when it comes back, and the server SHOULD then send it the change. A multichannel group whose members do not list `'set_multichannel_group'` can only be changed on the device.
@@ -1581,7 +1583,7 @@ A device MAY implement both the `source` and `player` roles (e.g., a speaker wit
 
 A source client uses the same [clock synchronization](#clock-synchronization) mechanism as all clients. It timestamps each binary source audio chunk in the server time domain by inverting the filter's server-to-local mapping (`t_local = compute_client_time(t_server)`): for a capture at local time `t_capture` it sends the `t_server` that maps to it. The mapping is linear in the filter's offset and drift, so this inverse is well-defined; apply both offset and drift, not offset alone.
 
-**Unpaired access:** As `source@v1` exposes the server's audio stack to arbitrary input, activating it for an unauthenticated device requires explicit [approval](#unpaired-access). Approval implied by other use of the device, such as starting playback on it, does not extend to `source@v1`: the server leaves the role out of [`active_roles`](#server--client-serveractivate) until explicit approval. Clients with a privacy-sensitive input such as a microphone SHOULD ship with unpaired access disabled: the captured audio would otherwise be accessible to anyone on the network.
+**Unpaired access:** As `source@v1` exposes the server's audio stack to arbitrary input, activating it for an unauthenticated device requires explicit [approval](#unpaired-access). Approval implied by other use of the device, such as starting playback on it, does not extend to `source@v1`: the server leaves the role out of [`active_roles`](#server--client-serveractivate) until explicit approval. Clients with a privacy-sensitive input such as a microphone MUST ship either with unpaired access disabled or with `source@v1` listed in `supported_roles` only on a [paired session](#definitions). When pairing promotes a session on which the client left `source@v1` out of `supported_roles`, the client MAY close the connection with [`client/goodbye`](#client--server-clientgoodbye) reason `'restart'` after it receives the `server/activate` that follows the [re-handshake](#re-handshake) to the long-term PSK, so its next `client/hello` lists the role.
 
 ### <a id="server--client-serverhello-sourcev1-support-object"></a><a id="section-15.1"></a>15.1. Server → Client: `server/hello` source@v1 support object
 
@@ -1679,7 +1681,7 @@ A `client-stream/start` with a `source` object received while an input stream is
 **Codec framing:** Each binary source audio chunk carries whole codec units; a unit never spans chunks. Per codec:
 
 - `'pcm'` - any whole number of PCM frames (one frame = one sample across all channels), interleaved by channel, encoded per the convention above. `codec_header` is absent.
-- `'flac'` - one or more complete FLAC frames. `codec_header` is required and carries the `fLaC` stream marker followed by the STREAMINFO metadata block.
+- `'flac'` - one or more complete FLAC frames. `codec_header` is required and decodes to exactly 42 bytes: the `fLaC` stream marker followed by a STREAMINFO metadata block whose sample rate, channels and bit depth match `client-stream/start`. Any other `codec_header` is a protocol error: the server MUST close the connection. The server MUST ignore the block's last-metadata-block flag.
 - `'opus'` - exactly one Opus packet ([RFC 6716](https://www.rfc-editor.org/rfc/rfc6716)) per chunk, with no container. `codec_header` is absent; the decoder is configured from the announced `sample_rate` and `channels` in `client-stream/start`.
 
 `codec_header` uses standard Base64 ([RFC 4648 section 4](https://www.rfc-editor.org/rfc/rfc4648#section-4), padding included).
@@ -1764,12 +1766,14 @@ This ensures that when setting group volume to 100%, all players will reach 100%
 
 #### <a id="switch-command-cycle"></a><a id="section-16.1.2"></a>16.1.2. Switch command cycle
 
-**Previous group priority:** If the client is still in the solo group it was moved to on becoming unavailable (`available: false`) or on sending [`client/leave`](#client--server-clientleave), the `'switch'` command prioritizes rejoining the previous group.
+**Multichannel groups:** The server moves the other available clients it counts as members of this client's [multichannel group](#definitions) together with this client, and applies the rules below to them as one client.
+
+**Previous group priority:** If the client, or a client moved with it, is still in the solo group it was moved to on becoming unavailable (`available: false`) or on sending [`client/leave`](#client--server-clientleave), the `'switch'` command prioritizes rejoining the previous group of this client, or else of a client moved with it.
 
 For clients **with** the `player` role, the cycle includes:
 1. Multi-client groups that are currently playing
 2. Single-client groups (other players playing alone)
-3. A solo group containing only this client
+3. A group containing only this client and the clients moved with it
 
 For clients **without** the `player` role, the cycle includes:
 1. Multi-client groups that are currently playing
@@ -1804,7 +1808,6 @@ The `metadata` object in [`server/state`](#server--client-serverstate) has this 
   - `artist?`: string - primary artist(s). MUST be at most 255 bytes in UTF-8
   - `album_artist?`: string - album artist(s). MUST be at most 255 bytes in UTF-8
   - `album?`: string - name of the album or release that this track belongs to. MUST be at most 255 bytes in UTF-8
-  - `artwork_url?`: string - URL to artwork image. Useful for clients that want to forward metadata to external systems or for powerful clients that can fetch and process images themselves. MUST be at most 2048 bytes in UTF-8
   - `year?`: integer - release year (e.g., 2024)
   - `track?`: integer - track number on the album, at least 1, absent when unknown or not applicable
   - `progress?`: object - playback progress information. Omitting it clears the client's position, so include it in every `metadata` state that has a position to report. The server MUST send a new `metadata` state whenever playback state changes (play, pause, resume, seek, playback speed change), unless the change was already conveyed by a scheduled update
@@ -1854,8 +1857,8 @@ The `artwork` object in [`client/state`](#client--server-clientstate) has this s
   - `channels`: object[] - configuration the client wants for each artwork channel, array index is the channel number
     - `source`: 'album' | 'artist' | 'none' - artwork source type
     - `format?`: 'jpeg' | 'png' - image format identifier, required if `source` is not `'none'`
-    - `width?`: integer - requested width in pixels of the delivered image, required if `source` is not `'none'`
-    - `height?`: integer - requested height in pixels of the delivered image, required if `source` is not `'none'`
+    - `width?`: integer - requested width in pixels of the delivered image, at least 1, required if `source` is not `'none'`
+    - `height?`: integer - requested height in pixels of the delivered image, at least 1, required if `source` is not `'none'`
 
 The `channels` array is positional from channel 0 (length 1-4). A channel index the array does not cover is `source: 'none'`, so a client MAY truncate the array after its last active channel, keeping at least one entry.
 
@@ -1879,8 +1882,8 @@ The `artwork` object in [`stream/start`](#server--client-streamstart) has this s
   - `channels`: object[] - configuration for each artwork channel, array index is the channel number
     - `source`: 'album' | 'artist' | 'none' - artwork source type
     - `format?`: 'jpeg' | 'png' - format of the encoded image, required if `source` is not `'none'`
-    - `width?`: integer - width in pixels of the encoded image, required if `source` is not `'none'`
-    - `height?`: integer - height in pixels of the encoded image, required if `source` is not `'none'`
+    - `width?`: integer - width in pixels of the encoded image, at least 1, required if `source` is not `'none'`
+    - `height?`: integer - height in pixels of the encoded image, at least 1, required if `source` is not `'none'`
 
 The `channels` array is positional from channel 0 and never longer than 4. A channel the array does not cover, or whose `source` is `'none'`, is not streamed; the server SHOULD truncate the array after the last streamed channel.
 
