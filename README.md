@@ -778,7 +778,7 @@ Every message MUST carry the full state of each role object it includes. Omittin
 
 After a `server/activate` adds or re-adds a role that defines a `server/state` object, the server MUST promptly send a `server/state` containing that role's current state. The server MUST NOT activate such a role until it can provide a complete state object as defined by that role, and MUST deactivate it if it can no longer do so.
 
-The server MUST promptly report each change to an active role's `server/state` object unless it already sent that change to the client as a scheduled update. Playback progress advancing as reported requires no new message.
+The server MUST promptly report each change to an active role's `server/state` object unless it already sent that change to the client as a scheduled update.
 
 The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows.
 
@@ -1817,7 +1817,7 @@ The `metadata` object in [`server/state`](#server--client-serverstate) has this 
 
 A `metadata` object whose `timestamp` is in the future is a scheduled update: state that takes effect at that time (for example, the next track's metadata timed to the audible track change).
 
-Clients keep a **current state** plus at most one **pending update**. The current state is the most recently applied `metadata` object and is what the client displays. While the [time filter](#clock-synchronization)'s `count` is 0, the client applies each `metadata` object immediately and MUST NOT extrapolate playback progress.
+Clients keep a **current state** plus at most one **pending update**. The current state is the most recently applied `metadata` object and is what the client displays. While the [time filter](#clock-synchronization)'s `count` is 0, the client applies each `metadata` object immediately.
 
 Once `count` is at least 1, the client translates each `timestamp` to the local clock using the time filter's current best estimate. A message whose translated timestamp is still in the future becomes the pending update, replacing any held one, and is applied when that moment is reached. A message whose translated timestamp is in the past or present is applied immediately and discards any held pending update. Clients MAY show the pending update early (e.g., a coming-up display for the next track).
 
