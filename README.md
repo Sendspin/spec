@@ -1108,7 +1108,7 @@ A failed key confirmation results in [`pair/abort`](#client--server-pairabort) w
 
 An attempt runs **rounds** against the same pairing code. A round begins with [`server/pair-init`](#server--client-serverpair-init) and ends with the client's verification of `server_kc` from [`server/pair-confirm`](#server--client-serverpair-confirm), or with the attempt. Within it the client emits the code, the operator enters it, and a separate CPace run - fresh scalars, its own `sid` - follows. On a verified `server_kc` the client continues with [`client/pair-confirm`](#client--server-clientpair-confirm). On failure the client either sends [`client/pair-retry`](#client--server-clientpair-retry), asking for another round, or ends the attempt with [`pair/abort`](#client--server-pairabort) reason `'pairing_code_mismatch'`. The client SHOULD retry, and MUST abort instead at the round limit. A retry keeps the attempt, its pairing code, and its running [attempt timeout](#entering-and-leaving-pairing) in place; the server begins the next round with a new `server/pair-init`.
 
-After 20 [failed](#pairing-window) rounds within a [pairing window](#pairing-window) - the **round limit** - the client MUST abort rather than retry; the window is [exhausted](#pairing-window) and further attempts wait for a new one. A client MAY apply a lower limit, and MAY likewise abort rather than retry short of it.
+After 20 rounds within a [pairing window](#pairing-window) - the **round limit** - the client MUST abort rather than retry; the window is [exhausted](#pairing-window) and further attempts wait for a new one. A client MAY apply a lower limit, and MAY likewise abort rather than retry short of it.
 
 The limit is not an error state - the method stays offered - and while it holds an attempt back the client sends [`client/pair-pending`](#client--server-clientpair-pending), optionally saying in `message` what it waits for.
 
@@ -1157,9 +1157,9 @@ sequenceDiagram
 
 A **pairing window** is a state in which the client has decided to accept pairing attempts. The window admits attempts only on the connection that carries its first, and closes on a completed pairing, cancellation by an operator gesture on the client, window-lifetime expiry, or a new opening gesture.
 
-A static pairing code attempt in which the client has received [`server/pair-auth`](#server--client-serverpair-auth), or any dynamic pairing code [round](#rounds), fails when it ends without a verified `server_kc`, whatever ends it: a failed verification, the [attempt timeout](#entering-and-leaving-pairing), a cancelling [`server/activate`](#server--client-serveractivate), a [`pair/abort`](#client--server-pairabort), a [protocol error](#protocol-errors), or a dropped connection. The window is exhausted after its fifth failed attempt in the static pairing code flow or at the [round limit](#rounds) in the dynamic pairing code flow: it stays open but admits no further attempts.
+The window counts a static pairing code attempt when the client receives [`server/pair-auth`](#server--client-serverpair-auth), and a dynamic pairing code [round](#rounds) when it begins. It is exhausted once it has counted five static pairing code attempts, or at the [round limit](#rounds) in the dynamic pairing code flow: it stays open but admits no further attempts.
 
-Drop of its connection frees an unexhausted window for another connection's first attempt. The window keeps the failed attempts and rounds it has counted.
+Drop of its connection frees an unexhausted window for another connection's first attempt. The window keeps the attempts and rounds it has counted.
 
 An attempt is **gesture-gated** - the client withholds [`client/pair-init`](#client--server-clientpair-init) until a window is open - for every `'static_pairing_code'` and `'dynamic_pairing_code'` attempt.
 
