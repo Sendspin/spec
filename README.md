@@ -448,7 +448,7 @@ Binary audio chunks contain timestamps in the server's time domain indicating wh
 
 Each [`server/time`](#server--client-servertime) response provides the four timestamps needed by the filter: the client's transmitted timestamp, the server's received timestamp, the server's transmitted timestamp, and the client's receive time (see [Receive timestamps](#receive-timestamps)). Clients feed these into the [time filter update](#time-filter-update) and use [`compute_client_time`](#time-conversion) to convert server timestamps to local clock values for playback scheduling.
 
-A client whose `player` or `source` role is active MUST NOT send its initial `client/state` until its time filter's `count` is at least 1.
+A client MUST NOT send its initial `client/state` until its time filter's `count` is at least 1.
 
 ### <a id="time-filter"></a><a id="section-9.1"></a>9.1. Time filter
 
@@ -701,7 +701,7 @@ For synchronization, all timing is relative to the server's monotonic clock. The
 
 The client sends state updates to the server. Contains client-level state and role-specific state objects.
 
-Sent once the client is ready to report its operational status (`available`), and whenever any state changes thereafter. A client whose `player` or `source` role is active sends its initial `client/state` only after it has established [clock synchronization](#clock-synchronization). When a role that defines a state object becomes active in `active_roles`, the client MUST send an update that includes that role's object. The server MUST NOT send that role's binary data until it has received that object. For a role that defines no state object, the client's initial `client/state` opens its binary data instead. On reactivation, such roles use the latest reported `available` without requiring a new `client/state`.
+Sent once the client is ready to report its operational status (`available`), and whenever any state changes thereafter. The initial `client/state` is subject to the [clock synchronization](#clock-synchronization) requirements. When a role that defines a state object becomes active in `active_roles`, the client MUST send an update that includes that role's object. The server MUST NOT send that role's binary data until it has received that object. For a role that defines no state object, the client's initial `client/state` opens its binary data instead. On reactivation, such roles use the latest reported `available` without requiring a new `client/state`.
 
 A client whose `active_roles` are non-empty sends the initial `client/state` even when none of its roles defines a state object.
 
@@ -778,7 +778,7 @@ Every message MUST carry the full state of each role object it includes. Omittin
 
 After a `server/activate` adds or re-adds a role that defines a `server/state` object, the server MUST promptly send a `server/state` containing that role's current state. The server MUST NOT activate such a role until it can provide a complete state object as defined by that role, and MUST deactivate it if it can no longer do so.
 
-The server MUST promptly report changes to active roles' `server/state` objects. Scheduled updates taking effect and playback progress advancing as reported require no new message.
+The server MUST promptly report each change to an active role's `server/state` object unless it already sent that change to the client as a scheduled update.
 
 The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows.
 
@@ -1817,9 +1817,13 @@ The `metadata` object in [`server/state`](#server--client-serverstate) has this 
 
 A `metadata` object whose `timestamp` is in the future is a scheduled update: state that takes effect at that time (for example, the next track's metadata timed to the audible track change).
 
-Clients keep a **current state** plus at most one **pending update**. The current state is the most recently applied `metadata` object and is what the client displays. A message whose `timestamp`, translated to the local clock via the [time filter](#clock-synchronization) (current best estimate, no waiting for convergence), is still in the future becomes the pending update, replacing any held one, and is applied when that moment is reached. A message whose translated timestamp is in the past or present is applied immediately and discards any held pending update. Clients MAY show the pending update early (e.g., a coming-up display for the next track).
+Clients keep a **current state** plus at most one **pending update**. The current state is the most recently applied `metadata` object and is what the client displays. While the [time filter](#clock-synchronization)'s `count` is 0, the client applies each `metadata` object immediately.
+
+Once `count` is at least 1, the client translates each `timestamp` to the local clock using the time filter's current best estimate. A message whose translated timestamp is still in the future becomes the pending update, replacing any held one, and is applied when that moment is reached. A message whose translated timestamp is in the past or present is applied immediately and discards any held pending update. Clients MAY show the pending update early (e.g., a coming-up display for the next track).
 
 ##### <a id="server-rules-for-scheduled-metadata"></a><a id="section-17.1.1.1"></a>17.1.1.1. Server rules for scheduled metadata
+
+The server MUST NOT send a scheduled update until it receives the initial [`client/state`](#client--server-clientstate).
 
 Servers SHOULD NOT send a scheduled update more than 20 seconds before its `timestamp`.
 
@@ -1827,7 +1831,7 @@ To cancel a scheduled update, resend the current state with a past or present `t
 
 #### <a id="calculating-current-track-position"></a><a id="section-17.1.2"></a>17.1.2. Calculating current track position
 
-Clients can calculate the current track position at any time using the `timestamp` and `progress` values from the current metadata state, never from a pending scheduled update (see [Scheduled metadata updates](#scheduled-metadata-updates)):
+Once the time filter's `count` is at least 1, clients can calculate the current track position using the `timestamp` and `progress` values from the current metadata state, never from a pending scheduled update (see [Scheduled metadata updates](#scheduled-metadata-updates)):
 
 ```python
 calculated_progress = metadata.progress.track_progress + (current_time - metadata.timestamp) * metadata.progress.playback_speed / 1000000
@@ -2078,9 +2082,13 @@ The `color` object in [`server/state`](#server--client-serverstate) has this str
 
 A `color` object whose `timestamp` is in the future is a scheduled update: state that takes effect at that time (for example, the next track's colors timed to the audible track change).
 
-Clients keep a **current state** plus at most one **pending update**. The current state is the most recently applied `color` object and is what the client renders from. A message whose `timestamp`, translated to the local clock via the [time filter](#clock-synchronization) (current best estimate, no waiting for convergence), is still in the future becomes the pending update, replacing any held one, and is applied when that moment is reached. A message whose translated timestamp is in the past or present is applied immediately and discards any held pending update. Clients MAY ease into the pending update around its timestamp (e.g., a color blend).
+Clients keep a **current state** plus at most one **pending update**. The current state is the most recently applied `color` object and is what the client renders from. While the [time filter](#clock-synchronization)'s `count` is 0, the client applies each `color` object immediately.
+
+Once `count` is at least 1, the client translates each `timestamp` to the local clock using the time filter's current best estimate. A message whose translated timestamp is still in the future becomes the pending update, replacing any held one, and is applied when that moment is reached. A message whose translated timestamp is in the past or present is applied immediately and discards any held pending update. Clients MAY ease into the pending update around its timestamp (e.g., a color blend).
 
 ##### <a id="server-rules-for-scheduled-colors"></a><a id="section-20.1.1.1"></a>20.1.1.1. Server rules for scheduled colors
+
+The server MUST NOT send a scheduled update until it receives the initial [`client/state`](#client--server-clientstate).
 
 Servers SHOULD NOT send a scheduled update more than 20 seconds before its `timestamp`.
 
