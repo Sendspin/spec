@@ -121,7 +121,7 @@ Binary audio chunks contain timestamps in the server's time domain indicating wh
 
 Each [`server/time`](#server--client-servertime) response provides the four timestamps needed by the filter: the client's transmitted timestamp, the server's received timestamp, the server's transmitted timestamp, and the client's receive time (see [Receive timestamps](#receive-timestamps)). Clients feed these into the [time filter update](#time-filter-update) and use [`compute_client_time`](#time-conversion) to convert server timestamps to local clock values for playback scheduling.
 
-A client that lists a version of `player`, `source`, `artwork`, `visualizer`, `metadata`, or `color` in [`supported_roles`](#client--server-clienthello) MUST NOT send its initial `client/state` until its time filter's `count` is at least 1.
+A client MUST NOT send its initial `client/state` until its time filter's `count` is at least 1.
 
 ### Time filter
 
