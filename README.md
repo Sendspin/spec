@@ -778,9 +778,9 @@ Every message MUST carry the full state of each role object it includes. Omittin
 
 After a `server/activate` adds or re-adds a role that defines a `server/state` object, the server MUST promptly send a `server/state` containing that role's current state. The server MUST NOT activate such a role until it can provide a complete state object as defined by that role, and MUST deactivate it if it can no longer do so.
 
-The server MUST promptly report changes to active roles' `server/state` objects. The server need not send a new message when a scheduled update it already sent to the client takes effect or when playback progress advances as reported.
+The server MUST promptly report each change to an active role's `server/state` object unless it already sent that change to the client as a scheduled update. Playback progress advancing as reported requires no new message.
 
-The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows. Until the server receives the initial [`client/state`](#client--server-clientstate), it MUST NOT send a `metadata` or `color` object with a future `timestamp`.
+The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows.
 
 - `metadata?`: object - only if the `metadata` role is active ([see metadata state object details](#server--client-serverstate-metadata-object))
 - `controller?`: object - only if the `controller` role is active ([see controller state object details](#server--client-serverstate-controller-object))
@@ -1823,6 +1823,8 @@ Once `count` is at least 1, the client translates each `timestamp` to the local 
 
 ##### <a id="server-rules-for-scheduled-metadata"></a><a id="section-17.1.1.1"></a>17.1.1.1. Server rules for scheduled metadata
 
+The server MUST NOT send a scheduled update until it receives the initial [`client/state`](#client--server-clientstate).
+
 Servers SHOULD NOT send a scheduled update more than 20 seconds before its `timestamp`.
 
 To cancel a scheduled update, resend the current state with a past or present `timestamp`. A new future-timestamped message replaces the scheduled update rather than queueing behind it; to show two updates in sequence, send the second only after the first's timestamp has passed on the server's clock.
@@ -2085,6 +2087,8 @@ Clients keep a **current state** plus at most one **pending update**. The curren
 Once `count` is at least 1, the client translates each `timestamp` to the local clock using the time filter's current best estimate. A message whose translated timestamp is still in the future becomes the pending update, replacing any held one, and is applied when that moment is reached. A message whose translated timestamp is in the past or present is applied immediately and discards any held pending update. Clients MAY ease into the pending update around its timestamp (e.g., a color blend).
 
 ##### <a id="server-rules-for-scheduled-colors"></a><a id="section-20.1.1.1"></a>20.1.1.1. Server rules for scheduled colors
+
+The server MUST NOT send a scheduled update until it receives the initial [`client/state`](#client--server-clientstate).
 
 Servers SHOULD NOT send a scheduled update more than 20 seconds before its `timestamp`.
 

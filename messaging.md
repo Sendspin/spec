@@ -451,9 +451,9 @@ Every message MUST carry the full state of each role object it includes. Omittin
 
 After a `server/activate` adds or re-adds a role that defines a `server/state` object, the server MUST promptly send a `server/state` containing that role's current state. The server MUST NOT activate such a role until it can provide a complete state object as defined by that role, and MUST deactivate it if it can no longer do so.
 
-The server MUST promptly report changes to active roles' `server/state` objects. The server need not send a new message when a scheduled update it already sent to the client takes effect or when playback progress advances as reported.
+The server MUST promptly report each change to an active role's `server/state` object unless it already sent that change to the client as a scheduled update. Playback progress advancing as reported requires no new message.
 
-The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows. Until the server receives the initial [`client/state`](#client--server-clientstate), it MUST NOT send a `metadata` or `color` object with a future `timestamp`.
+The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows.
 
 - `metadata?`: object - only if the `metadata` role is active ([see metadata state object details](roles/metadata/v1.md#server--client-serverstate-metadata-object))
 - `controller?`: object - only if the `controller` role is active ([see controller state object details](roles/controller/v1.md#server--client-serverstate-controller-object))
