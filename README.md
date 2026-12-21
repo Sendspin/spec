@@ -315,7 +315,7 @@ Implementations SHOULD apply a timeout (e.g., 30 seconds) for each side to recei
 
 ### <a id="re-handshake"></a><a id="section-7.8"></a>7.8. Re-handshake
 
-The server MAY rerun the Noise handshake in transport mode to swap session keys without closing the WebSocket - typically to promote the session to paired after a successful [pairing](#pairing), to switch from Sentinel to a pairing PSK, or to rotate session keys on long-running connections.
+The server MAY rerun the Noise handshake in transport mode to swap session keys without closing the WebSocket - typically to promote the session to paired after a successful [pairing](#pairing) or to switch from Sentinel to a pairing PSK. The server SHOULD re-handshake to rotate session keys on long-running connections.
 
 The server initiates, as in the original handshake. The two [`noise/handshake`](#client--server-noisehandshake) messages are sent as encrypted binary messages inside the current channel; `psk_id` and `psk_category` in noise message 1 select the PSK for the new session. `client/init` and `server/init` are not re-sent - `client_id`, `server_id`, and `suite` carry over. The new handshake's prologue is the prior handshake's hash `h`. Once the new keys are in place, the server MUST send [`server/activate`](#server--client-serveractivate) as its first message under the new keys. Neither [`server/hello`](#server--client-serverhello) nor [`client/hello`](#client--server-clienthello) is re-sent. That activation is a subsequent one on the same connection. The activation rules, including those for omitted `active_roles`, apply under the newly matched PSK.
 
