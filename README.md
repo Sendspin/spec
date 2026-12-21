@@ -1754,7 +1754,7 @@ The `controller` object in [`client/command`](#client--server-clientcommand) has
 
 **Setting group volume:** When setting group volume via the `'volume'` command, the server MUST apply the following algorithm to the players in the group that support the `'volume'` command, preserving relative volume levels while achieving the requested volume as closely as player boundaries allow. Players without volume support are excluded and receive no volume command:
 
-1. Calculate the delta: `delta = requested_volume - current_group_volume` (where current group volume is the average of their volumes)
+1. Calculate the delta: `delta = requested_volume - current_group_volume` (where current group volume is the unrounded average of their volumes)
 2. Apply the delta to each player's volume
 3. Clamp any player volumes that exceed boundaries (0-100%)
 4. If any players were clamped:
@@ -1764,7 +1764,7 @@ The `controller` object in [`client/command`](#client--server-clientcommand) has
      - All delta has been successfully applied, or
      - All players are clamped at their volume boundaries
 
-After the loop, the server MUST round each final per-player volume to the nearest integer before sending commands.
+After the loop, the server MUST round each final per-player volume to the nearest integer, with halves rounded down, before sending commands.
 
 The loop only computes the final per-player volumes; once it completes, the server sends each player a single volume command — intermediate values are never sent.
 
@@ -1799,7 +1799,7 @@ The `controller` object in [`server/state`](#server--client-serverstate) has thi
   - `shuffle`: boolean - shuffle mode enabled/disabled
   - `seek_max_ms?`: integer - maximum absolute position in milliseconds a `'seek'` may target (e.g., the end of the current track), required if `'seek'` is in `supported_commands`. The server MUST omit `'seek'` when the seekable range is unknown (e.g., live streams); `'seek_relative'` MAY still be offered
 
-**Reading group volume:** Reported group volume is the average of the volumes of players in the group that support the `'volume'` command, rounded to an integer. Players without volume support are excluded from the calculation. If no player in the group supports `'volume'`, group volume is reported as 100 and `'volume'` is dropped from the controller `supported_commands`. A player MAY change its [`supported_commands`](#client--server-clientstate-player-object) mid-session, so the server recomputes both the group volume and the controller `supported_commands` whenever a player's volume support changes.
+**Reading group volume:** Reported group volume is the average of the volumes of players in the group that support the `'volume'` command, rounded to the nearest integer, with halves rounded up. Players without volume support are excluded from the calculation. If no player in the group supports `'volume'`, group volume is reported as 100 and `'volume'` is dropped from the controller `supported_commands`. A player MAY change its [`supported_commands`](#client--server-clientstate-player-object) mid-session, so the server recomputes both the group volume and the controller `supported_commands` whenever a player's volume support changes.
 
 **Reading group mute:** Group mute is `true` only when all mute-supporting players in the group are muted. Players without mute support are excluded. If some supporting players are muted and others are not, group mute is `false`. If no player in the group supports `'mute'`, group mute is reported as `false` and `'mute'` is dropped from the controller `supported_commands`. The server recomputes group mute and the controller `supported_commands` the same way when a player's mute support changes.
 
