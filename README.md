@@ -1634,7 +1634,7 @@ The `source` object in [`server/command`](#server--client-servercommand) has thi
   - `'start'` - the server requests the source to open an input stream. The command authorizes at most one opening. The client SHOULD promptly send `client-stream/start` and then send source audio chunks, or decline the start.
   - `'stop'` - the server requests the source to stop streaming. The client MUST clear any pending start authorization, stop sending source audio chunks and, if its input stream is open, send `client-stream/end`.
 
-A `'start'` received while a start authorization is pending or the input stream is open has no effect: it MUST NOT restart the stream or authorize a later reopening. A `'stop'` received with no pending start authorization and no open input stream is ignored.
+A `'start'` received while a start authorization is pending or the input stream is open has no effect: it MUST NOT restart the stream or authorize a later reopening. A `'stop'` received with no pending start authorization and no open input stream is ignored, except that its `unsupported_format: true` still [limits the formats for later starts](#server--client-serverhello-sourcev1-support-object).
 
 A client MAY decline a pending start authorization: it clears the authorization and sends `client-stream/end` without opening an input stream. The server treats a `client-stream/end` that lists `source` or omits `roles`, received while no input stream is open, as a decline.
 
