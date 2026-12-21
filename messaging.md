@@ -459,7 +459,7 @@ The server MUST NOT send `server/state` until it receives the initial [`client/s
 
 After a `server/activate` adds or re-adds a role that defines a `server/state` object, the server MUST promptly send a `server/state` containing that role's current state. The server MUST NOT activate such a role until it can provide a complete state object as defined by that role, and MUST deactivate it if it can no longer do so.
 
-The server MUST promptly report each change to an active role's `server/state` object unless it already sent that change to the client as a scheduled update. Playback progress advancing as reported requires no new message.
+The server MUST promptly report each change to an active role's `server/state` object unless it already sent that change to the client as a scheduled update and has since sent no message that discards or replaces that update. Playback progress advancing as reported requires no new message.
 
 The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows.
 

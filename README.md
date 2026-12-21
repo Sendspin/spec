@@ -786,7 +786,7 @@ The server MUST NOT send `server/state` until it receives the initial [`client/s
 
 After a `server/activate` adds or re-adds a role that defines a `server/state` object, the server MUST promptly send a `server/state` containing that role's current state. The server MUST NOT activate such a role until it can provide a complete state object as defined by that role, and MUST deactivate it if it can no longer do so.
 
-The server MUST promptly report each change to an active role's `server/state` object unless it already sent that change to the client as a scheduled update. Playback progress advancing as reported requires no new message.
+The server MUST promptly report each change to an active role's `server/state` object unless it already sent that change to the client as a scheduled update and has since sent no message that discards or replaces that update. Playback progress advancing as reported requires no new message.
 
 The first `server/state` sent for a role on a connection, and the first after that role is re-added to `active_roles`, MUST carry a past or present `timestamp` if the role object has one, so the client is brought up to date before any scheduled update follows.
 
@@ -1818,7 +1818,7 @@ The `metadata` object in [`server/state`](#server--client-serverstate) has this 
   - `album?`: string - name of the album or release that this track belongs to. MUST be at most 255 bytes in UTF-8
   - `year?`: integer - release year (e.g., 2024)
   - `track?`: integer - track number on the album, at least 1, absent when unknown or not applicable
-  - `progress?`: object - playback progress information. Omitting it clears the client's position, so include it in every `metadata` state that has a position to report. The server MUST send a new `metadata` state whenever playback state changes (play, pause, resume, seek, playback speed change), unless the change was already conveyed by a scheduled update
+  - `progress?`: object - playback progress information. Omitting it clears the client's position, so include it in every `metadata` state that has a position to report. The server MUST send a new `metadata` state whenever playback state changes (play, pause, resume, seek, playback speed change), unless the [`server/state`](#server--client-serverstate) exception for scheduled updates applies
     - `track_progress`: integer - playback position in milliseconds since start of track, measured at `timestamp`
     - `track_duration`: integer - total track length in milliseconds, 0 for unlimited/unknown duration (e.g., live radio streams)
     - `playback_speed`: integer - playback speed multiplier * 1000 (e.g., 1000 = normal speed, 1500 = 1.5x speed, 500 = 0.5x speed, 0 = paused)
