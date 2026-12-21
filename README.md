@@ -966,6 +966,8 @@ The same `server/activate` can also end a pairing attempt without finalizing: se
 
 After sending `pair/abort` or leaving pairing, a server silently discards pairing messages still in flight from the client - messages sent before the client observed the abort or leave `server/activate`. A client that has aborted an attempt likewise silently discards pairing messages received before the next `server/activate`.
 
+After sending a pairing `server/activate`, a server also silently discards a client `pair/abort` with a reason other than `'method_not_supported'` or `'concurrent_attempt'` until it receives [`client/pair-pending`](#client--server-clientpair-pending) or [`client/pair-init`](#client--server-clientpair-init) with a matching `pairing_index`.
+
 A server MAY send such a cancelling `server/activate` at any point during a pairing attempt. On receipt the client abandons the attempt, discarding all pairing state, and proceeds under the declared activities. A server cancelling on operator action SHOULD first send [`pair/abort`](#client--server-pairabort) with reason `'user_cancelled'`, so the client can surface why the attempt ended. Servers SHOULD apply their own timeout while waiting for [`client/pair-init`](#client--server-clientpair-init), cancelling as above on expiry.
 
 ### <a id="unpaired-access"></a><a id="section-11.4"></a>11.4. Unpaired access
