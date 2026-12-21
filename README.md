@@ -2002,7 +2002,7 @@ When the `visualizer` object updates an active stream, frames sent before this m
 
 When [`stream/clear`](#server--client-streamclear) includes the `visualizer` role, clients MUST clear all buffered visualization data and continue with data received after this message.
 
-When the message carries `from_timestamp`, clients MUST instead discard only the buffered messages whose timestamp is at or after `from_timestamp`, keep the earlier ones, and continue with data received after this message. Discarded messages count as never sent. Until the next `stream/clear`, messages sent after it MUST NOT have a timestamp earlier than `from_timestamp`.
+When the message carries `from_timestamp`, clients MUST instead discard only the buffered messages whose timestamp is at or after `from_timestamp`, keep the earlier ones, and continue with data received after this message. Discarded messages count as never sent. Until the server next clears or ends the `visualizer` stream, it MUST NOT send visualization messages with a timestamp earlier than `from_timestamp`.
 
 ### <a id="server--client-visualization-data-binary"></a><a id="section-19.5"></a>19.5. Server → Client: Visualization data (binary)
 
