@@ -1872,7 +1872,7 @@ The `channels` array is positional from channel 0 (length 1-4). A channel index 
 
 **Note:** Clients can use 1-4 independent artwork channels depending on their display capabilities. Channel 0 uses binary message type 8, channel 1 uses type 9, etc.
 
-Servers MUST support `'jpeg'` and `'png'`.
+Servers MUST support `'jpeg'` and `'png'`. A `'jpeg'` image MUST be a baseline JPEG in YCbCr. A `'png'` image MUST NOT be interlaced and MUST NOT use more than 8 bits per channel.
 
 Servers MUST support channels up to 512 pixels in both `width` and `height`. For a channel larger than it supports, the server uses the largest size it supports with the declared aspect ratio, rounded to whole pixels and at least 1 pixel per side.
 
