@@ -74,18 +74,27 @@ All Sendspin connections are encrypted with the [Noise Protocol Framework](https
 
 ### Pattern
 
-Sendspin uses the `KKpsk2` Noise pattern. Both static keys are known to both parties before the handshake, because [`client/init`](messaging.md#client--server-clientinit) and [`server/init`](messaging.md#server--client-serverinit) carry them (the `client_id` of the client and the `server_id` of the server are the static public keys). A [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
+Sendspin uses the `KKpsk2` Noise pattern. Both static keys are known to both parties before the handshake, because [`client/init`](messaging.md#client--server-clientinit) and [`server/init`](messaging.md#server--client-serverinit) carry them in `keys`. A [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
 
 The **server is the Noise initiator**, the **client is the Noise responder**, regardless of which side initiated the WebSocket connection.
 
-**Security properties:** Forward secrecy is provided by the ephemeral-key DH in each handshake: compromise of static keys or the PSK does not retroactively decrypt prior sessions' transport traffic (the exception is the first handshake message's payload, recoverable with the client's static key). Replay protection is provided by Noise's per-direction transport counter; a repeated or out-of-order ciphertext fails AEAD decryption and aborts the connection.
+**Security properties:** The confidentiality and authentication of a [paired session](README.md#definitions) rest on its [long-term PSK](README.md#definitions): they hold against an attacker who can break X448 but does not hold the PSK. The following rest on X448:
+
+- The confidentiality of the first handshake message's payload, which is encrypted before the PSK is mixed in.
+- Forward secrecy, provided by the ephemeral-key DH in each handshake: compromise of static keys or the PSK does not retroactively decrypt prior sessions' transport traffic (the exception is the first handshake message's payload, recoverable with the client's static key).
+- Against a passive attacker, the confidentiality of a session keyed by the [Sentinel PSK](#pre-shared-key), whose value is public.
+- On a session keyed by the Sentinel PSK, the proof that a peer holds the static key of its `client_id` or `server_id`. The [operator approval](pairing.md#unpaired-access) of a client and the [credential-mismatch signal](#sentinel-fallback) rely on it.
+- The secrecy of a long-term PSK delivered through code-based [pairing](pairing.md#wrapping): an attacker who recorded the exchange recovers the PSK with one break of X448 per guess of the [pairing code](README.md#definitions). The exception is the `'qr_code'` [emission format](pairing.md#dynamic-pairing-code-flow), whose 24-byte pairing code is beyond guessing.
+- Against another holder of the [pairing token](pairing.md#pairing-token), the client's authentication to the server and the secrecy of the long-term PSK delivered in the [pairing PSK flow](pairing.md#pairing-psk-flow).
+
+Replay protection is provided by Noise's per-direction transport counter; a repeated or out-of-order ciphertext fails AEAD decryption and aborts the connection.
 
 ### Cipher suites
 
 A suite specifies the `<DH>_<cipher>_<hash>` part of the full Noise protocol name. Sendspin defines two:
 
-- `'25519_ChaChaPoly_SHA256'` - software-friendly suite
-- `'25519_AESGCM_SHA256'` - hardware-accelerated suite (AES-NI / ARMv8 Crypto Extensions)
+- `'448_ChaChaPoly_SHA512'` - software-friendly suite
+- `'448_AESGCM_SHA512'` - hardware-accelerated suite (AES-NI / ARMv8 Crypto Extensions)
 
 Servers MUST support both suites. Clients MUST support at least one.
 
@@ -93,43 +102,59 @@ The client picks one suite and announces it in [`client/init`](messaging.md#clie
 
 ### Identities
 
-The `client_id` and `server_id` fields are the base64url-encoded (no padding) Curve25519 public keys of the client and server respectively, 43 characters each. These keys serve both as routing/persistence identifiers and as the static keys used in the Noise handshake. The private keys MUST be drawn from a [CSPRNG](README.md#definitions) per device and MUST NOT be a fixed default shared across devices.
+The `client_id` and `server_id` are the routing/persistence identifiers of the client and server. Each is derived from the public key of an X448 keypair that side holds, the static key used in the Noise handshake. They are not sent: [`client/init`](messaging.md#client--server-clientinit) and [`server/init`](messaging.md#server--client-serverinit) carry the public key as `keys.x448`, and each side derives its own identifier from its public key and the other side's from the `keys` it received:
 
-**Key rotation:** Each side's static keypair is intended to be long-lived; the identifier is the public key, so rotating the keypair changes the identity. A server that rotates its static keypair (e.g., reprovisioned hardware, migrated host, lost private key) appears to clients as a different server. Operators who want to preserve identity across server moves must preserve the server's static private key (e.g., as part of the server's backup/restore set).
+```
+client_id = base64url(SHA-512("sendspin-id-v1" || client's x448 public key)[0..31])
+server_id = base64url(SHA-512("sendspin-id-v1" || server's x448 public key)[0..31])
+```
+
+The hash input is the UTF-8 bytes of the literal label `"sendspin-id-v1"` (no separator, no NUL terminator) followed by the raw 56-byte public key; `[0..31]` takes the first 32 bytes of the output. Each identifier is 43 characters (no padding).
+
+The reference vector for `x448 = 0x00 0x01 … 0x37`:
+
+```
+client_id = 0x08b4ccf016838769a2d738a12ffddb8d816ecb396e67614e7253f03298311a86
+          = base64url "CLTM8BaDh2mi1zihL_3bjYFuyzluZ2FOclPwMpgxGoY"
+```
+
+The private keys MUST be drawn from a [CSPRNG](README.md#definitions) per device and MUST NOT be a fixed default shared across devices.
+
+**Key rotation:** Each side's static keypair is intended to be long-lived; the identifier is derived from the public key, so rotating the keypair changes the identity. A server that rotates its static keypair (e.g., reprovisioned hardware, migrated host, lost private key) appears to clients as a different server. Operators who want to preserve identity across server moves must preserve the server's static private key (e.g., as part of the server's backup/restore set).
 
 ### Pre-shared key
 
 The PSK is mixed into the handshake state at the end of the second handshake message (the `psk2` modifier). The transport-mode keys derived after the handshake therefore include the PSK, but the first handshake message's payload (sent by the server) is encrypted without the PSK mixed in.
 
-To let the client select the right PSK before the PSK must be mixed in, the server includes a `psk_id` and a `psk_category` in the first handshake message's payload. The identifier is a 43-character base64url-encoded value (no padding) of a 32-byte SHA-256 output, derived deterministically from the PSK:
+To let the client select the right PSK before the PSK must be mixed in, the server includes a `psk_id` and a `psk_category` in the first handshake message's payload. The identifier is a 43-character base64url-encoded value (no padding) of the first 32 bytes of a SHA-512 output, derived deterministically from the PSK:
 
 ```
-psk_id = base64url(SHA-256("sendspin-psk-id-v1" || PSK))
+psk_id = base64url(SHA-512("sendspin-psk-id-v1" || PSK)[0..31])
 ```
 
-The label is the UTF-8 byte sequence of the literal characters shown (no NUL terminator, no surrounding quotes); `||` denotes byte concatenation. The same formula applies to all three PSK categories (long-term, pairing, Sentinel); the client stores each of its PSKs tagged with its category. `psk_category` declares which category the server is using the referenced PSK as - `'lt'` (long-term), `'pr'` (pairing), or `'sn'` (Sentinel) - so a match binds both sides to the same category, which determines how to proceed. The single handshake pattern (`KKpsk2`) is used in all three cases; only the PSK input differs.
+The label is the UTF-8 byte sequence of the literal characters shown (no NUL terminator, no surrounding quotes); `||` denotes byte concatenation and `[0..31]` the first 32 bytes. The same formula applies to all three PSK categories (long-term, pairing, Sentinel); the client stores each of its PSKs tagged with its category. `psk_category` declares which category the server is using the referenced PSK as - `'lt'` (long-term), `'pr'` (pairing), or `'sn'` (Sentinel) - so a match binds both sides to the same category, which determines how to proceed. The single handshake pattern (`KKpsk2`) is used in all three cases; only the PSK input differs.
 
 The **Sentinel PSK** is a published constant used as the PSK input whenever no other PSK applies. It provides no authentication on its own (its value is public); authentication, when needed, is established later during [Pairing](pairing.md#pairing). The Sentinel value is:
 
 ```
-Sentinel PSK = SHA-256("sendspin-sentinel-psk-v1")
-             = 0x1b5e24dbc1aed95fc2a5a338a90c05df44bd10f5ec1f4cd66cbf86272767b9d3
+Sentinel PSK = SHA-512("sendspin-sentinel-psk-v1")[0..31]
+             = 0x3b1b81aee69a2764a065136aa50042004f8a7b2a8f9ae95b9ada32ebbd285e61
 ```
 
 and its `psk_id` is therefore also a published constant:
 
 ```
-Sentinel psk_id = 0x185b15f6d2da4909bd1dc156a4ab206103abef0153bcd52d926170b95cf7ce8a
-                = base64url "GFsV9tLaSQm9HcFWpKsgYQOr7wFTvNUtkmFwuVz3zoo"
+Sentinel psk_id = 0xfa0f7dc1273c6d2944a29cf112e65fd4ad7420d3a658e9fd0e1fb39d5467c9a9
+                = base64url "-g99wSc8bSlEopzxEuZf1K10INOmWOn9Dh-znVRnyak"
 ```
 
 The client decrypts the first handshake message's payload (possible without a PSK, as noted above), compares the included `psk_id` to the hash of each candidate PSK of the declared `psk_category`, and selects the one that matches. It then mixes that PSK in to process the second handshake message. If no candidate matches, the client falls back to the Sentinel PSK (see [Sentinel fallback](#sentinel-fallback)).
 
-Each [long-term PSK](README.md#definitions) is persisted in a [pairing record](pairing.md#pairing-records) alongside the server's `server_id`. After a `psk_id` match, the client verifies that the matched PSK's stored `server_id` equals the one in [`server/init`](messaging.md#server--client-serverinit); mismatch fails the handshake.
+Each [long-term PSK](README.md#definitions) is persisted in a [pairing record](pairing.md#pairing-records) alongside the server's `server_id`. After a `psk_id` match, the client verifies that the matched PSK's stored `server_id` equals the one derived from [`server/init`](messaging.md#server--client-serverinit); mismatch fails the handshake.
 
 ### Sentinel fallback
 
-A `psk_id` lookup miss means the server referenced a credential the client cannot use: the client lost its pairing record (e.g., a [factory reset](README.md#definitions), [eviction](pairing.md#pairing-records), or storage failure), an interrupted [pairing finalize](pairing.md#server--client-serverpair-finalize) left the client without the record the server persisted, or the client holds the referenced PSK under a different category than the declared `psk_category`. On a lookup miss in the initial handshake the client completes the second handshake message with the Sentinel PSK instead of failing. The fallback applies only there: a miss during a [re-handshake](#re-handshake), and a failed stored-public-key post-match check (a misbinding, not a miss), fail the handshake as before.
+A `psk_id` lookup miss means the server referenced a credential the client cannot use: the client lost its pairing record (e.g., a [factory reset](README.md#definitions), [eviction](pairing.md#pairing-records), or storage failure), an interrupted [pairing finalize](pairing.md#server--client-serverpair-finalize) left the client without the record the server persisted, or the client holds the referenced PSK under a different category than the declared `psk_category`. On a lookup miss in the initial handshake the client completes the second handshake message with the Sentinel PSK instead of failing. The fallback applies only there: a miss during a [re-handshake](#re-handshake), and a failed stored-`server_id` post-match check (a misbinding, not a miss), fail the handshake as before.
 
 The server verifies the second handshake message against the PSK its first message referenced. If that fails and the referenced PSK was not the Sentinel, it verifies the same message against the Sentinel PSK before treating the handshake as failed. A second message that validates under the Sentinel is an authenticated **credential-mismatch signal**: the handshake authenticates the client's static key, so the signal proves its holder could not use the referenced PSK. The signal alone MUST NOT cause either side to remove or replace a record.
 
@@ -155,7 +180,7 @@ Implementations SHOULD apply a timeout (e.g., 30 seconds) for each side to recei
 
 The server MAY rerun the Noise handshake in transport mode to swap session keys without closing the WebSocket - typically to promote the session to paired after a successful [pairing](pairing.md#pairing) or to switch from Sentinel to a pairing PSK. The server SHOULD re-handshake to rotate session keys on long-running connections.
 
-The server initiates, as in the original handshake. The two [`noise/handshake`](messaging.md#client--server-noisehandshake) messages are sent as encrypted binary messages inside the current channel; `psk_id` and `psk_category` in noise message 1 select the PSK for the new session. `client/init` and `server/init` are not re-sent - `client_id`, `server_id`, and `suite` carry over. The new handshake's prologue is the prior handshake's hash `h`. Once the new keys are in place, the server MUST send [`server/activate`](messaging.md#server--client-serveractivate) as its first message under the new keys. Neither [`server/hello`](messaging.md#server--client-serverhello) nor [`client/hello`](messaging.md#client--server-clienthello) is re-sent. That activation is a subsequent one on the same connection. The activation rules, including those for omitted `active_roles`, apply under the newly matched PSK.
+The server initiates, as in the original handshake. The two [`noise/handshake`](messaging.md#client--server-noisehandshake) messages are sent as encrypted binary messages inside the current channel; `psk_id` and `psk_category` in noise message 1 select the PSK for the new session. `client/init` and `server/init` are not re-sent - the static keys, `client_id`, `server_id`, and `suite` carry over. The new handshake's prologue is the prior handshake's hash `h`. Once the new keys are in place, the server MUST send [`server/activate`](messaging.md#server--client-serveractivate) as its first message under the new keys. Neither [`server/hello`](messaging.md#server--client-serverhello) nor [`client/hello`](messaging.md#client--server-clienthello) is re-sent. That activation is a subsequent one on the same connection. The activation rules, including those for omitted `active_roles`, apply under the newly matched PSK.
 
 The server MUST NOT start new application messages after sending Noise message 1, nor the client after receiving it, except for the handshake and `server/activate`. This restriction ends when the server sends, or the client receives, the new `server/activate`.
 
