@@ -142,9 +142,9 @@ Message object keys (e.g., `player?`, `controller?`) use unversioned role names.
 
 ### Detecting outdated servers
 
-Servers SHOULD track when clients request roles or role versions they don't implement (excluding those starting with `_`). This indicates the client supports newer role versions than the server and the server needs to be updated.
+Servers SHOULD track when clients request roles or role versions they don't implement (excluding those starting with `_`), or list a core version they don't implement in `versions`. This indicates the client supports newer role or core versions than the server and the server needs to be updated.
 
-This mechanism only detects role-version skew, and only because roles are exchanged after the handshake. A newer core `version`, cipher, or handshake (a cipher or handshake change is itself a core `version` bump) makes the [handshake](connection.md#failure-handling) abort before roles are exchanged, so that skew surfaces as a failed connection rather than through this role-request signal.
+Roles are exchanged only after the handshake. A `client/init` whose `versions` holds no core version the server implements (a cipher or handshake change is itself a new core version) makes the [handshake](connection.md#failure-handling) abort before that, so only the core-version signal is available on that connection.
 
 ### Application-specific roles
 

@@ -140,9 +140,9 @@ Message object keys (e.g., `player?`, `controller?`) use unversioned role names.
 
 ### <a id="detecting-outdated-servers"></a><a id="section-4.2"></a>4.2. Detecting outdated servers
 
-Servers SHOULD track when clients request roles or role versions they don't implement (excluding those starting with `_`). This indicates the client supports newer role versions than the server and the server needs to be updated.
+Servers SHOULD track when clients request roles or role versions they don't implement (excluding those starting with `_`), or list a core version they don't implement in `versions`. This indicates the client supports newer role or core versions than the server and the server needs to be updated.
 
-This mechanism only detects role-version skew, and only because roles are exchanged after the handshake. A newer core `version`, cipher, or handshake (a cipher or handshake change is itself a core `version` bump) makes the [handshake](#failure-handling) abort before roles are exchanged, so that skew surfaces as a failed connection rather than through this role-request signal.
+Roles are exchanged only after the handshake. A `client/init` whose `versions` holds no core version the server implements (a cipher or handshake change is itself a new core version) makes the [handshake](#failure-handling) abort before that, so only the core-version signal is available on that connection.
 
 ### <a id="application-specific-roles"></a><a id="section-4.3"></a>4.3. Application-specific roles
 
@@ -330,9 +330,9 @@ Both sides MUST hash the raw message bytes exactly as sent and received, not a r
 
 ### <a id="failure-handling"></a><a id="section-7.7"></a>7.7. Failure handling
 
-A server-side failure decided from the cleartext [`client/init`](#client--server-clientinit) alone - an unsupported `version`, an unknown `cipher`, or a message that is not valid JSON of the defined shape - is an **init failure**: the server MUST send [`server/error`](#server--client-servererror) with the matching reason, then close the connection. The message is unauthenticated, so even a recognized reason is only a hint for logging and operator display, and the client treats an unrecognized one as [plain text](#definitions).
+A server-side failure decided from the cleartext [`client/init`](#client--server-clientinit) alone - a `versions` with no supported entry, an unknown `cipher`, or a message that is not valid JSON of the defined shape - is an **init failure**: the server MUST send [`server/error`](#server--client-servererror) with the matching reason, then close the connection. The message is unauthenticated, so even a recognized reason is only a hint for logging and operator display, and the client treats an unrecognized one as [plain text](#definitions).
 
-A `client/init` that parses as JSON of the message envelope and whose `version` is an integer other than `1` is `'unsupported_version'` regardless of its other payload fields, since a future version may define a different shape. Every other shape failure, including input that is not valid JSON, is `'malformed'`; `cipher` is checked after `version`, then the remaining fields. A server that closes the connection on a `client/init` beyond a [size or nesting limit](#communication), or on one with a [repeated key](#communication), does so as an init failure with reason `'malformed'`.
+A `client/init` that parses as JSON of the message envelope and whose `versions` is a non-empty array of integers, none of which the server implements, is `'unsupported_version'` regardless of its other payload fields, since a future version may define a different shape. Every other shape failure, including input that is not valid JSON, is `'malformed'`; `cipher` is checked after `versions`, then the remaining fields. A server that closes the connection on a `client/init` beyond a [size or nesting limit](#communication), or on one with a [repeated key](#communication), does so as an init failure with reason `'malformed'`.
 
 Every other handshake-phase failure - a client-side rejection of `server/init`, a handshake timeout, a malformed inner `noise/handshake` payload, any cleartext handshake message other than `client/init` beyond a size or nesting limit or with a repeated key, a `psk_id` lookup miss without the [Sentinel fallback](#sentinel-fallback), Noise AEAD failure, AEAD failure once in transport mode, or a cleartext message received after switching to transport mode - is a **silent failure**: the detecting side closes the connection without sending any further message.
 
@@ -369,7 +369,7 @@ Once the WebSocket connection is established, the client and the server perform 
 
 The server MUST NOT send other Sendspin messages until it sends the initial [`server/activate`](#server--client-serveractivate), except for [`server/error`](#server--client-servererror) sent in place of `server/init` on an init failure. The client MUST NOT send other Sendspin messages until it receives that activation, except that it MAY send an encrypted [`client/goodbye`](#client--server-clientgoodbye) once the initial Noise handshake has completed. Silent failures defined in [Failure handling](#failure-handling) still close the connection without sending any further message. See [Encryption](#encryption) for cryptographic details.
 
-Cleartext handshake messages (`client/init`, `server/init`, `noise/handshake`, `server/error`) are each sent as one complete WebSocket **text** message containing JSON. Each MUST NOT exceed 16384 bytes of UTF-8 JSON. A receiver MAY close the connection on one that exceeds this limit or a lower limit of its own. A lower limit SHOULD still fit every valid message the receiver can receive. After the encrypted channel is established, all messages are sent as WebSocket **binary** messages carrying Noise transport messages.
+Cleartext handshake messages (`client/init`, `server/init`, `noise/handshake`, `server/error`) are each sent as one complete WebSocket **text** message containing JSON. Each MUST NOT exceed 16384 bytes of UTF-8 JSON. A receiver MAY close the connection on one that exceeds this limit or a lower limit of its own. A lower limit SHOULD still fit every valid message the receiver can receive. A server MUST NOT apply a lower limit to `client/init`. After the encrypted channel is established, all messages are sent as WebSocket **binary** messages carrying Noise transport messages.
 
 WebSocket messages may span multiple RFC 6455 frames. Sendspin operates only on complete WebSocket messages. This WebSocket fragmentation is distinct from Sendspin [fragmentation](#fragmentation).
 
@@ -582,10 +582,10 @@ First message sent by the client after the WebSocket connection is established. 
 
 - `keys`: object - client's static public keys. The server derives the `client_id` from them, see [Identities](#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue). The server MUST ignore an unrecognized member
   - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
-- `version`: integer - version of the core message format that the client implements (independent of role versions). MUST be `1`
+- `versions`: integer[] - versions of the core message format that the client implements (independent of role versions), at least one. MUST be `[1]`
 - `cipher`: 'ChaChaPoly' | 'AESGCM' - Noise cipher the client picked for this connection. See [Ciphers](#ciphers)
 
-`version` (here and in [`server/init`](#server--client-serverinit)) is an exact-match field naming the single core message format the sender speaks, not a minimum-supported version. Under this specification both sides send `1` and abort the handshake on any other value (see [Failure handling](#failure-handling)). A future revision that requires a new core version under [Protocol evolution](#protocol-evolution) will use a new value and define how it is negotiated.
+The server selects the highest entry of `versions` that it implements and returns it as `version` in [`server/init`](#server--client-serverinit). It MUST ignore the entries it does not implement, and when it implements none it answers with [`server/error`](#server--client-servererror) reason `'unsupported_version'` (see [Failure handling](#failure-handling)). The selected version is the core version of the connection. A client MUST close the connection on a `server/init` whose `version` is not an entry of the `versions` it sent.
 
 ### <a id="server--client-serverinit"></a><a id="section-10.2"></a>10.2. Server → Client: `server/init`
 
@@ -595,7 +595,7 @@ The server sends `server/init` immediately followed by the first [`noise/handsha
 
 - `keys`: object - server's static public keys. The client derives the `server_id` from them, see [Identities](#identities). The client MUST ignore an unrecognized member
   - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
-- `version`: integer - version of the core message format that the server implements (independent of role versions). MUST be `1`
+- `version`: integer - version of the core message format that the connection uses (independent of role versions): the highest entry of the client's `versions` that the server implements
 
 ### <a id="client--server-noisehandshake"></a><a id="section-10.3"></a>10.3. Client ↔ Server: `noise/handshake`
 
@@ -621,7 +621,7 @@ The same `noise/handshake` message is used for the in-band [re-handshake](#re-ha
 Sent by the server in place of [`server/init`](#server--client-serverinit) when it cannot accept the client's [`client/init`](#client--server-clientinit). The server closes the connection after sending. See [Failure handling](#failure-handling).
 
 - `reason`: string - one of:
-  - `'unsupported_version'` - the client's `version` is not one the server implements
+  - `'unsupported_version'` - the client's `versions` holds no version the server implements
   - `'unsupported_cipher'` - the client's `cipher` is not one the server implements
   - `'malformed'` - `client/init` is not valid JSON of the defined shape
 

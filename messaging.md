@@ -13,7 +13,7 @@ Once the WebSocket connection is established, the client and the server perform 
 
 The server MUST NOT send other Sendspin messages until it sends the initial [`server/activate`](#server--client-serveractivate), except for [`server/error`](#server--client-servererror) sent in place of `server/init` on an init failure. The client MUST NOT send other Sendspin messages until it receives that activation, except that it MAY send an encrypted [`client/goodbye`](#client--server-clientgoodbye) once the initial Noise handshake has completed. Silent failures defined in [Failure handling](connection.md#failure-handling) still close the connection without sending any further message. See [Encryption](connection.md#encryption) for cryptographic details.
 
-Cleartext handshake messages (`client/init`, `server/init`, `noise/handshake`, `server/error`) are each sent as one complete WebSocket **text** message containing JSON. Each MUST NOT exceed 16384 bytes of UTF-8 JSON. A receiver MAY close the connection on one that exceeds this limit or a lower limit of its own. A lower limit SHOULD still fit every valid message the receiver can receive. After the encrypted channel is established, all messages are sent as WebSocket **binary** messages carrying Noise transport messages.
+Cleartext handshake messages (`client/init`, `server/init`, `noise/handshake`, `server/error`) are each sent as one complete WebSocket **text** message containing JSON. Each MUST NOT exceed 16384 bytes of UTF-8 JSON. A receiver MAY close the connection on one that exceeds this limit or a lower limit of its own. A lower limit SHOULD still fit every valid message the receiver can receive. A server MUST NOT apply a lower limit to `client/init`. After the encrypted channel is established, all messages are sent as WebSocket **binary** messages carrying Noise transport messages.
 
 WebSocket messages may span multiple RFC 6455 frames. Sendspin operates only on complete WebSocket messages. This WebSocket fragmentation is distinct from Sendspin [fragmentation](#fragmentation).
 
@@ -226,10 +226,10 @@ First message sent by the client after the WebSocket connection is established. 
 
 - `keys`: object - client's static public keys. The server derives the `client_id` from them, see [Identities](connection.md#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue). The server MUST ignore an unrecognized member
   - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
-- `version`: integer - version of the core message format that the client implements (independent of role versions). MUST be `1`
+- `versions`: integer[] - versions of the core message format that the client implements (independent of role versions), at least one. MUST be `[1]`
 - `cipher`: 'ChaChaPoly' | 'AESGCM' - Noise cipher the client picked for this connection. See [Ciphers](connection.md#ciphers)
 
-`version` (here and in [`server/init`](#server--client-serverinit)) is an exact-match field naming the single core message format the sender speaks, not a minimum-supported version. Under this specification both sides send `1` and abort the handshake on any other value (see [Failure handling](connection.md#failure-handling)). A future revision that requires a new core version under [Protocol evolution](README.md#protocol-evolution) will use a new value and define how it is negotiated.
+The server selects the highest entry of `versions` that it implements and returns it as `version` in [`server/init`](#server--client-serverinit). It MUST ignore the entries it does not implement, and when it implements none it answers with [`server/error`](#server--client-servererror) reason `'unsupported_version'` (see [Failure handling](connection.md#failure-handling)). The selected version is the core version of the connection. A client MUST close the connection on a `server/init` whose `version` is not an entry of the `versions` it sent.
 
 ### Server → Client: `server/init`
 
@@ -239,7 +239,7 @@ The server sends `server/init` immediately followed by the first [`noise/handsha
 
 - `keys`: object - server's static public keys. The client derives the `server_id` from them, see [Identities](connection.md#identities). The client MUST ignore an unrecognized member
   - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
-- `version`: integer - version of the core message format that the server implements (independent of role versions). MUST be `1`
+- `version`: integer - version of the core message format that the connection uses (independent of role versions): the highest entry of the client's `versions` that the server implements
 
 ### Client ↔ Server: `noise/handshake`
 
@@ -265,7 +265,7 @@ The same `noise/handshake` message is used for the in-band [re-handshake](connec
 Sent by the server in place of [`server/init`](#server--client-serverinit) when it cannot accept the client's [`client/init`](#client--server-clientinit). The server closes the connection after sending. See [Failure handling](connection.md#failure-handling).
 
 - `reason`: string - one of:
-  - `'unsupported_version'` - the client's `version` is not one the server implements
+  - `'unsupported_version'` - the client's `versions` holds no version the server implements
   - `'unsupported_cipher'` - the client's `cipher` is not one the server implements
   - `'malformed'` - `client/init` is not valid JSON of the defined shape
 
