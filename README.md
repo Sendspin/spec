@@ -321,7 +321,11 @@ The server initiates, as in the original handshake. The two [`noise/handshake`](
 
 The server MUST NOT start new application messages after sending Noise message 1, nor the client after receiving it, except for the handshake and `server/activate`. This restriction ends when the server sends, or the client receives, the new `server/activate`.
 
-The server MUST tolerate valid old-key application messages received before Noise message 2, since the client may have sent them before receiving message 1. It MAY discard them without processing or responding, except for [`client/state`](#client--server-clientstate), [`client-stream/start`](#client--server-client-streamstart), and [`client-stream/end`](#client--server-client-streamend). The server MUST process these three message types in delivery order under the activation in effect before the re-handshake.
+The server MUST tolerate valid old-key application messages received before Noise message 2, since the client may have sent them before receiving message 1. It MUST handle them as if the re-handshake had not started, with three exceptions for those received after it sent Noise message 1:
+
+- Anything it sends as a result waits until after the new `server/activate`.
+- It MUST discard [pairing messages](#messages) without processing or responding.
+- It MAY discard [`client/time`](#client--server-clienttime) in the same way.
 
 Connection state, such as open streams with their buffered data or the [time filter](#clock-synchronization), persists across a re-handshake; only the session keys and what the handshake itself derives change.
 
@@ -962,7 +966,7 @@ The `server/activate` that ends the pairing transition declares the connection's
 
 The same `server/activate` can also end a pairing attempt without finalizing: sent in place of [`server/pair-finalize`](#server--client-serverpair-finalize), it persists nothing and discards any received PSK. A client that, after sending [`client/pair-finalize`](#client--server-clientpair-finalize), receives `server/activate` likewise persists nothing.
 
-After sending `pair/abort` or leaving pairing, a server silently discards pairing messages still in flight from the client - messages sent before the client observed the abort or leave `server/activate`. A client that has aborted an attempt likewise silently discards pairing messages received before the next `server/activate`.
+After sending `pair/abort` or leaving pairing, a server silently discards pairing messages still in flight from the client - messages sent before the client observed the abort or leave `server/activate`. A client that has aborted an attempt likewise silently discards pairing messages received before the next `server/activate`. A server also silently discards pairing messages received during a [re-handshake](#re-handshake).
 
 A server MAY send such a cancelling `server/activate` at any point during a pairing attempt. On receipt the client abandons the attempt, discarding all pairing state, and proceeds under the declared activities; an abandoned attempt does not count against a [pairing window](#pairing-window), and its rounds count toward the [round limit](#rounds) only when the code was already being emitted. A server cancelling on operator action SHOULD first send [`pair/abort`](#client--server-pairabort) with reason `'user_cancelled'`, so the client can surface why the attempt ended. Servers SHOULD apply their own timeout while waiting for [`client/pair-init`](#client--server-clientpair-init), cancelling as above on expiry.
 
