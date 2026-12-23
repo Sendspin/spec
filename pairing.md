@@ -409,7 +409,7 @@ No payload fields.
 
 Aborts a pairing attempt, started or not. With reason `'concurrent_attempt'` the sender closes the connection after sending, otherwise the connection stays open. A `pair/abort` received after the receiver has itself ended the attempt has no effect.
 
-- `pairing_index?`: integer - see [Pairing index](#messages), required if sent by the client, absent otherwise
+- `pairing_index?`: integer - see [Pairing index](#messages), required if the client is the sender, absent otherwise
 - `reason`: string - one of:
   - `'attempt_timeout'` (client) - the pairing attempt did not complete within the [attempt timeout](#entering-and-leaving-pairing)
   - `'concurrent_attempt'` (client) - another pairing attempt is already in progress with this client, or the client rejected or displaced this pairing (see [Multiple servers](connection.md#multiple-servers-server-initiated))
