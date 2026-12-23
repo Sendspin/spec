@@ -44,7 +44,7 @@ The client applies an activation that conflicts with no connection or wins again
 
 A provisional connection that has not sent an admissible `server/activate` within 30 seconds is dropped. Clients MAY cap how many provisional connections they hold at once, rejecting further incoming connections as if they were lower priority.
 
-A displaced connection receives [`client/goodbye`](messaging.md#client--server-clientgoodbye) reason `'another_server'` (or [`pair/abort`](pairing.md#client--server-pairabort) reason `'concurrent_attempt'` if its only activity is `'pairing'`). A rejected connection, provisional or admitted, receives [`client/goodbye`](messaging.md#client--server-clientgoodbye) reason `'concurrent_attempt'` (or [`pair/abort`](pairing.md#client--server-pairabort) reason `'concurrent_attempt'` if the rejected activation declares `'pairing'`). The client then closes the connection.
+A displaced connection receives [`client/goodbye`](messaging.md#client--server-clientgoodbye) reason `'another_server'` (or [`pair/abort`](pairing.md#client--server-pairabort) reason `'concurrent_attempt'` if its only activity is `'pairing'` and the [re-handshake](#re-handshake) rules allow sending it). A rejected connection, provisional or admitted, receives [`client/goodbye`](messaging.md#client--server-clientgoodbye) reason `'concurrent_attempt'` (or [`pair/abort`](pairing.md#client--server-pairabort) reason `'concurrent_attempt'` if the rejected activation declares `'pairing'`). The client then closes the connection.
 
 A server that already holds a connection to a client MUST NOT open another connection to it for pairing. It pairs on the existing connection instead.
 
@@ -157,7 +157,7 @@ The server MAY rerun the Noise handshake in transport mode to swap session keys 
 
 The server initiates, as in the original handshake. The two [`noise/handshake`](messaging.md#client--server-noisehandshake) messages are sent as encrypted binary messages inside the current channel; `psk_id` and `psk_category` in noise message 1 select the PSK for the new session. `client/init` and `server/init` are not re-sent - `client_id`, `server_id`, and `suite` carry over. The new handshake's prologue is the prior handshake's hash `h`. Once the new keys are in place, the server MUST send [`server/activate`](messaging.md#server--client-serveractivate) as its first message under the new keys. Neither [`server/hello`](messaging.md#server--client-serverhello) nor [`client/hello`](messaging.md#client--server-clienthello) is re-sent. That activation is a subsequent one on the same connection. The activation rules, including those for omitted `active_roles`, apply under the newly matched PSK.
 
-The server MUST NOT start new application messages after sending Noise message 1, nor the client after receiving it, except for the handshake and `server/activate`. This restriction ends when the server sends, or the client receives, the new `server/activate`.
+The server MUST NOT start new application messages after sending Noise message 1, nor the client after receiving it, except for the handshake, `server/activate`, and [`client/goodbye`](messaging.md#client--server-clientgoodbye). This restriction ends when the server sends, or the client receives, the new `server/activate`.
 
 The server MUST tolerate valid old-key application messages received before Noise message 2, since the client may have sent them before receiving message 1. It MUST handle them as if the re-handshake had not started, with three exceptions for those received after it sent Noise message 1:
 
