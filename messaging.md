@@ -226,7 +226,8 @@ First message sent by the client after the WebSocket connection is established. 
 
 - `keys`: object - client's static public keys. The server derives the `client_id` from them, see [Identities](connection.md#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue). The server MUST ignore an unrecognized member
   - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
-- `versions`: integer[] - versions of the core message format that the client implements (independent of role versions), at least one. Clients MUST send `[1]`. Servers MUST ignore entries they do not implement
+  - `mlkem1024?`: string - ML-KEM-1024 public key, 1568 bytes base64url-encoded without padding (2091 characters), required if `versions` holds `2`, absent otherwise
+- `versions`: integer[] - versions of the core message format that the client implements (independent of role versions), at least one. [Version 1 connections](connection.md#version-1-connections) gives the entries a client sends. Servers MUST ignore entries they do not implement
 - `cipher`: 'ChaChaPoly' | 'AESGCM' - Noise cipher the client picked for this connection. See [Ciphers](connection.md#ciphers)
 
 The server selects the highest entry of `versions` that it implements and returns it as `version` in [`server/init`](#server--client-serverinit). When it implements none, it answers with [`server/error`](#server--client-servererror) reason `'unsupported_version'` (see [Failure handling](connection.md#failure-handling)). The selected version is the core version of the connection. A client MUST close the connection on a `server/init` whose `version` is not an entry of the `versions` it sent.
@@ -239,6 +240,7 @@ The server sends `server/init` immediately followed by the first [`noise/handsha
 
 - `keys`: object - server's static public keys. The client derives the `server_id` from them, see [Identities](connection.md#identities). The client MUST ignore an unrecognized member
   - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
+  - `mlkem1024?`: string - ML-KEM-1024 public key, 1568 bytes base64url-encoded without padding (2091 characters), required if `version` is `2`, absent otherwise
 - `version`: integer - version of the core message format that the connection uses (independent of role versions): the highest entry of the client's `versions` that the server implements
 
 ### Client ↔ Server: `noise/handshake`

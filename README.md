@@ -114,11 +114,11 @@ sequenceDiagram
 - **Multichannel group** - players that together play one multichannel layout, such as a stereo pair or a 5.1 system, each playing one or more of its channels. Unlike a group, a multichannel group is stored on each of its members and stays when a server restarts, so every server can find it. A server plays to a multichannel group by putting its available members in one group
 - **Stream** - client-specific details on how binary data is formatted and sent in either direction. Each role's stream is managed separately. For server-to-client streams, each client receives its own independently encoded stream based on its capabilities and preferences. For players, the server sends audio chunks as far ahead as the client's buffer capacity allows. For artwork clients, the server sends album artwork and other visual images through the stream
 - **CSPRNG** - a cryptographically secure pseudorandom number generator seeded with sufficient entropy ([RFC 4086](https://www.rfc-editor.org/rfc/rfc4086)); a hardware RNG qualifies while it runs under the conditions its documentation gives for cryptographic use
-- **Identity** - the `client_id` or `server_id`, which identifies a client or server. It is [derived](#identities) from the public key of an X448 keypair, the static key of the [Noise](#encryption) handshake. Persistent across reboots. The private key MUST be drawn from a CSPRNG.
+- **Identity** - the `client_id` or `server_id`, which identifies a client or server. It is [derived](#identities) from the static public keys of the [Noise](#encryption) handshake: an X448 key and an ML-KEM-1024 key. Persistent across reboots. The private keys MUST be drawn from a CSPRNG.
 - **Long-term PSK** - a 32-byte pre-shared symmetric secret established during [pairing](#pairing) and mixed into the [Noise](#encryption) handshake state for every subsequent connection. MUST be drawn from a CSPRNG.
 - **Pairing PSK** - a 32-byte symmetric secret used as the PSK in the [pairing PSK method](#pairing). It is always distributed alongside the client's `client_id`, which the server needs to verify the client identity. The operator enters it into the server as a [pairing token](#pairing-token), copied as text or scanned as a QR code. Distinct from the long-term PSK that pairing produces. MUST be drawn from a CSPRNG.
 - **Pairing code** - a value used in code-based [pairing](#pairing) methods. The static-pairing-code method uses a fixed 8-digit decimal value; the dynamic-pairing-code method uses a per-session generated value, emitted as a 6-digit decimal code or as a QR code (see [Dynamic pairing code flow](#dynamic-pairing-code-flow)).
-- **Factory reset** - returns a device to its manufactured state: credentials and settings the manufacturer provisioned (identity keypair, pairing PSK, static pairing code, a calibrated [output delay](#client--server-clientstate-player-object)) are restored; everything accumulated since, pairing records included, is cleared.
+- **Factory reset** - returns a device to its manufactured state: credentials and settings the manufacturer provisioned (identity keypairs, pairing PSK, static pairing code, a calibrated [output delay](#client--server-clientstate-player-object)) are restored; everything accumulated since, pairing records included, is cleared.
 - **Paired session** - a session keyed by a long-term PSK, meaning the client holds a pairing record for the server. Sessions keyed by the pairing PSK or the Sentinel PSK are **unpaired**, which limits the server to a pairing exchange, or to normal playback and control flows where [unpaired access](#unpaired-access) is enabled. Neither side sends this on the wire: both derive it from the PSK that matched during the [Noise](#encryption) handshake.
 - **Plain text** - a string meant to be read by a person. A receiver MUST remove or replace control characters (`U+0000-U+001f` and `U+007f-U+009f`) in it, MUST NOT interpret it as links or markup, and MUST escape it when embedding it in a format that would.
 
@@ -236,24 +236,24 @@ All Sendspin connections are encrypted with the [Noise Protocol Framework](https
 
 ### <a id="pattern"></a><a id="section-7.1"></a>7.1. Pattern
 
-Sendspin uses the `KKpsk2` Noise pattern. Both static keys are known to both parties before the handshake, because [`client/init`](#client--server-clientinit) and [`server/init`](#server--client-serverinit) carry them in `keys`. A [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
+Sendspin uses the `KKpsk2` Noise pattern with ML-KEM-1024 ([FIPS 203](https://csrc.nist.gov/pubs/fips/203/final)) key encapsulation added, see [Handshake](#handshake). All static keys are known to both parties before the handshake, because [`client/init`](#client--server-clientinit) and [`server/init`](#server--client-serverinit) carry them in `keys`. A [pre-shared key](#pre-shared-key) is mixed in at the end of the handshake's second message.
 
 The **server is the Noise initiator**, the **client is the Noise responder**, regardless of which side initiated the WebSocket connection.
 
-**Security properties:** The confidentiality and authentication of a [paired session](#definitions) rest on its [long-term PSK](#definitions): they hold against an attacker who can break X448 but does not hold the PSK. The following rest on X448:
+**Security properties:** The confidentiality and authentication of a [paired session](#definitions) rest on its [long-term PSK](#definitions): they hold against an attacker who can break X448 and ML-KEM-1024 but does not hold the PSK. The following hold unless the attacker breaks both X448 and ML-KEM-1024:
 
 - The confidentiality of the first handshake message's payload, which is encrypted before the PSK is mixed in.
-- Forward secrecy, provided by the ephemeral-key DH in each handshake: compromise of static keys or the PSK does not retroactively decrypt prior sessions' transport traffic (the exception is the first handshake message's payload, recoverable with the client's static key).
+- Forward secrecy, provided by the ephemeral keys in each handshake: compromise of static keys or the PSK does not retroactively decrypt prior sessions' transport traffic (the exception is the first handshake message's payload, recoverable with the client's static keys).
 - Against a passive attacker, the confidentiality of a session keyed by the [Sentinel PSK](#pre-shared-key), whose value is public.
-- On a session keyed by the Sentinel PSK, the proof that a peer holds the static key of its `client_id` or `server_id`. The [operator approval](#unpaired-access) of a client and the [credential-mismatch signal](#sentinel-fallback) rely on it.
-- The secrecy of a [pairing code](#definitions) used in code-based [pairing](#wrapping), and of the long-term PSK that pairing delivers. An attacker who recorded a pairing attempt recovers the pairing code, and any PSK it delivered, with one break of X448 per guess. The exception is the `'qr_code'` [emission format](#dynamic-pairing-code-flow), whose 24-byte pairing code is beyond guessing. A recovered static pairing code stays valid for later pairings.
+- On a session keyed by the Sentinel PSK, the proof that a peer holds the static keys of its `client_id` or `server_id`. The [operator approval](#unpaired-access) of a client and the [credential-mismatch signal](#sentinel-fallback) rely on it.
+- The secrecy of a [pairing code](#definitions) used in code-based [pairing](#wrapping), and of the long-term PSK that pairing delivers. An attacker who recorded a pairing attempt recovers the pairing code, and any PSK it delivered, with one break of X448 and one of ML-KEM-1024 per guess. The exception is the `'qr_code'` [emission format](#dynamic-pairing-code-flow), whose 24-byte pairing code is beyond guessing. A recovered static pairing code stays valid for later pairings.
 - Against another holder of the [pairing token](#pairing-token), the client's authentication to the server and the secrecy of the long-term PSK delivered in the [pairing PSK flow](#pairing-psk-flow).
 
 Replay protection is provided by Noise's per-direction transport counter; a repeated or out-of-order ciphertext fails AEAD decryption and aborts the connection.
 
 ### <a id="ciphers"></a><a id="section-7.2"></a>7.2. Ciphers
 
-The cipher is the `<cipher>` part of the Noise protocol name `Noise_KKpsk2_448_<cipher>_SHA512`. Sendspin defines two:
+The cipher is the `<cipher>` part of the Noise protocol name of the [handshake](#handshake). Sendspin defines two:
 
 - `'ChaChaPoly'` - software-friendly cipher
 - `'AESGCM'` - hardware-accelerated cipher (AES-NI / ARMv8 Crypto Extensions)
@@ -262,29 +262,67 @@ Servers MUST support both ciphers. Clients MUST support at least one.
 
 The client picks one cipher and announces it in [`client/init`](#client--server-clientinit); since servers are required to support every cipher, no negotiation is needed.
 
-### <a id="identities"></a><a id="section-7.3"></a>7.3. Identities
+### <a id="handshake"></a><a id="section-7.3"></a>7.3. Handshake
 
-The `client_id` and `server_id` are the routing/persistence identifiers of the client and server. Each is derived from the public key of an X448 keypair that side holds, the static key used in the Noise handshake. They are not sent: [`client/init`](#client--server-clientinit) and [`server/init`](#server--client-serverinit) carry the public key as `keys.x448`, and each side derives its own identifier from its public key and the other side's from the `keys` it received:
-
-```
-client_id = base64url(SHA-512("sendspin-id-v1" || client's x448 public key)[0..31])
-server_id = base64url(SHA-512("sendspin-id-v1" || server's x448 public key)[0..31])
-```
-
-The hash input is the UTF-8 bytes of the literal label `"sendspin-id-v1"` (no separator, no NUL terminator) followed by the raw 56-byte public key; `[0..31]` takes the first 32 bytes of the output. Each identifier is 43 characters (no padding).
-
-The reference vector for `x448 = 0x00 0x01 … 0x37`:
+The handshake runs `KKpsk2` over X448 and adds ML-KEM-1024 tokens, named as in [Post Quantum Noise](https://doi.org/10.1145/3548606.3560577): `skem` encapsulates to the receiver's static key and `ekem` to its ephemeral key. Each side's `s` covers its X448 and its ML-KEM-1024 static key. The server's `e` covers an X448 and an ML-KEM-1024 ephemeral key, the client's `e` an X448 ephemeral key only:
 
 ```
-client_id = 0x08b4ccf016838769a2d738a12ffddb8d816ecb396e67614e7253f03298311a86
-          = base64url "CLTM8BaDh2mi1zihL_3bjYFuyzluZ2FOclPwMpgxGoY"
+-> s
+<- s
+...
+-> skem, e, es, ss
+<- ekem, skem, e, ee, se, psk
+```
+
+The Noise protocol name is `Noise_KKhybrid+psk2_448+MLKEM1024_<cipher>_SHA512`, where `<cipher>` is the connection's [cipher](#ciphers). After the [prologue](#prologue), both sides call `MixHash` on the four static public keys in this order: the server's X448 key, the server's ML-KEM-1024 key, the client's X448 key, the client's ML-KEM-1024 key.
+
+The sender processes the tokens as follows, using the functions of the Noise specification. The receiver mirrors each step, decapsulating where the sender encapsulates. The DH tokens `es`, `ss`, `ee` and `se` call `MixKey` on the X448 output, as in `KKpsk2`.
+
+Noise message 1 (server → client):
+
+1. `skem` - encapsulate to the client's static ML-KEM-1024 key. Write `EncryptAndHash(ciphertext)`, which is the bare 1568-byte ciphertext because no key is set yet, then call `MixKeyAndHash(shared secret)`.
+2. `e` - generate both ephemeral keypairs. Write the X448 public key (56 bytes) and call `MixHash` and then `MixKey` on it. Write the ML-KEM-1024 public key (1568 bytes) and call `MixHash` and then `MixKey` on it.
+3. `es`, `ss`.
+4. Write `EncryptAndHash(payload)`.
+
+Noise message 2 (client → server):
+
+1. `ekem` - encapsulate to the server's ephemeral ML-KEM-1024 key. Write the ciphertext (1568 bytes), call `MixHash` on it, then call `MixKey(shared secret)`.
+2. `skem` - encapsulate to the server's static ML-KEM-1024 key. Write `EncryptAndHash(ciphertext)` (1584 bytes), then call `MixKeyAndHash(shared secret)`.
+3. `e` - generate an X448 ephemeral keypair. Write the public key (56 bytes) and call `MixHash` and then `MixKey` on it.
+4. `ee`, `se`.
+5. `psk` - call `MixKeyAndHash(PSK)`.
+6. Write `EncryptAndHash(payload)`.
+
+Noise message 1 is 3208 bytes plus its payload, and Noise message 2 is 3226 bytes.
+
+Each side MUST apply the encapsulation key check of FIPS 203, Section 7.2, to every ML-KEM-1024 public key it receives. A `client/init` whose `keys.mlkem1024` fails the check is `'malformed'`; any other failed check is a [silent failure](#failure-handling).
+
+**Note:** This is the `hybridKKpsk2` pattern of the [Clatter](https://github.com/jmlepisto/clatter) library, except for the protocol name and that the client's `e` sends no ML-KEM-1024 key.
+
+### <a id="identities"></a><a id="section-7.4"></a>7.4. Identities
+
+The `client_id` and `server_id` are the routing/persistence identifiers of the client and server. Each is derived from the static public keys that side uses in the Noise handshake, an X448 key and an ML-KEM-1024 key. They are not sent: [`client/init`](#client--server-clientinit) and [`server/init`](#server--client-serverinit) carry the public keys in `keys`, and each side derives its own identifier from its public keys and the other side's from the `keys` it received:
+
+```
+client_id = base64url(SHA-512("sendspin-id-v2" || client's x448 public key || client's mlkem1024 public key)[0..31])
+server_id = base64url(SHA-512("sendspin-id-v2" || server's x448 public key || server's mlkem1024 public key)[0..31])
+```
+
+The hash input is the UTF-8 bytes of the literal label `"sendspin-id-v2"` (no separator, no NUL terminator) followed by the raw 56-byte X448 public key and the raw 1568-byte ML-KEM-1024 public key; `[0..31]` takes the first 32 bytes of the output. Each identifier is 43 characters (no padding).
+
+The reference vector for `x448 = 0x00 0x01 … 0x37` and for `mlkem1024` the 1568 bytes whose byte at index `i` is `i mod 256`:
+
+```
+client_id = 0x7c51d721c90587f6407463553a771bbfc32302f7a5ec0c0bedffddc6725d2a65
+          = base64url "fFHXIckFh_ZAdGNVOncbv8MjAvel7AwL7f_dxnJdKmU"
 ```
 
 The private keys MUST be drawn from a [CSPRNG](#definitions) per device and MUST NOT be a fixed default shared across devices.
 
-**Key rotation:** Each side's static keypair is intended to be long-lived; the identifier is derived from the public key, so rotating the keypair changes the identity. A server that rotates its static keypair (e.g., reprovisioned hardware, migrated host, lost private key) appears to clients as a different server. Operators who want to preserve identity across server moves must preserve the server's static private key (e.g., as part of the server's backup/restore set).
+**Key rotation:** Each side's static keypairs are intended to be long-lived; the identifiers are derived from the public keys, so rotating a keypair changes the identity. A server that rotates a static keypair (e.g., reprovisioned hardware, migrated host, lost private key) appears to clients as a different server. Operators who want to preserve identity across server moves must preserve the server's static private keys (e.g., as part of the server's backup/restore set).
 
-### <a id="pre-shared-key"></a><a id="section-7.4"></a>7.4. Pre-shared key
+### <a id="pre-shared-key"></a><a id="section-7.5"></a>7.5. Pre-shared key
 
 The PSK is mixed into the handshake state at the end of the second handshake message (the `psk2` modifier). The transport-mode keys derived after the handshake therefore include the PSK, but the first handshake message's payload (sent by the server) is encrypted without the PSK mixed in.
 
@@ -294,7 +332,7 @@ To let the client select the right PSK before the PSK must be mixed in, the serv
 psk_id = base64url(SHA-512("sendspin-psk-id-v1" || PSK)[0..31])
 ```
 
-The label is the UTF-8 byte sequence of the literal characters shown (no NUL terminator, no surrounding quotes); `||` denotes byte concatenation and `[0..31]` the first 32 bytes. The same formula applies to all three PSK categories (long-term, pairing, Sentinel); the client stores each of its PSKs tagged with its category. `psk_category` declares which category the server is using the referenced PSK as - `'lt'` (long-term), `'pr'` (pairing), or `'sn'` (Sentinel) - so a match binds both sides to the same category, which determines how to proceed. The single handshake pattern (`KKpsk2`) is used in all three cases; only the PSK input differs.
+The label is the UTF-8 byte sequence of the literal characters shown (no NUL terminator, no surrounding quotes); `||` denotes byte concatenation and `[0..31]` the first 32 bytes. The same formula applies to all three PSK categories (long-term, pairing, Sentinel); the client stores each of its PSKs tagged with its category. `psk_category` declares which category the server is using the referenced PSK as - `'lt'` (long-term), `'pr'` (pairing), or `'sn'` (Sentinel) - so a match binds both sides to the same category, which determines how to proceed. The handshake is the same in all three cases; only the PSK input differs.
 
 The **Sentinel PSK** is a published constant used as the PSK input whenever no other PSK applies. It provides no authentication on its own (its value is public); authentication, when needed, is established later during [Pairing](#pairing). The Sentinel value is:
 
@@ -314,7 +352,7 @@ The client decrypts the first handshake message's payload (possible without a PS
 
 Each [long-term PSK](#definitions) is persisted in a [pairing record](#pairing-records) alongside the server's `server_id`. After a `psk_id` match, the client verifies that the matched PSK's stored `server_id` equals the one derived from [`server/init`](#server--client-serverinit); mismatch fails the handshake.
 
-### <a id="sentinel-fallback"></a><a id="section-7.5"></a>7.5. Sentinel fallback
+### <a id="sentinel-fallback"></a><a id="section-7.6"></a>7.6. Sentinel fallback
 
 A `psk_id` lookup miss means the server referenced a credential the client cannot use: the client lost its pairing record (e.g., a [factory reset](#definitions), [eviction](#pairing-records), or storage failure), an interrupted [pairing finalize](#server--client-serverpair-finalize) left the client without the record the server persisted, or the client holds the referenced PSK under a different category than the declared `psk_category`. On a lookup miss in the initial handshake the client completes the second handshake message with the Sentinel PSK instead of failing. The fallback applies only there: a miss during a [re-handshake](#re-handshake), and a failed stored-`server_id` post-match check (a misbinding, not a miss), fail the handshake as before.
 
@@ -322,13 +360,13 @@ The server verifies the second handshake message against the PSK its first messa
 
 The session proceeds as an ordinary [unpaired](#definitions) Sentinel-keyed one, except that the server MUST NOT activate roles or declare the `'playback'` activity while its pairing record exists - the session carries a [pairing](#pairing) exchange or stays idle. The server SHOULD surface the mismatch to its operator and offer re-pairing, which replaces the record and restores normal service.
 
-### <a id="prologue"></a><a id="section-7.6"></a>7.6. Prologue
+### <a id="prologue"></a><a id="section-7.7"></a>7.7. Prologue
 
 The prologue mixed into the Noise handshake state on both sides is the concatenation of the exact bytes of [`client/init`](#client--server-clientinit) followed by the exact bytes of [`server/init`](#server--client-serverinit), as transmitted on the wire (the JSON-encoded UTF-8 message body, without the WebSocket framing). This binds the cleartext init exchange to the handshake; tampering causes the handshake to fail.
 
 Both sides MUST hash the raw message bytes exactly as sent and received, not a re-encoding of the parsed message.
 
-### <a id="failure-handling"></a><a id="section-7.7"></a>7.7. Failure handling
+### <a id="failure-handling"></a><a id="section-7.8"></a>7.8. Failure handling
 
 A server-side failure decided from the cleartext [`client/init`](#client--server-clientinit) alone - a `versions` with no supported entry, an unknown `cipher`, or a message that is not valid JSON of the defined shape - is an **init failure**: the server MUST send [`server/error`](#server--client-servererror) with the matching reason, then close the connection. The message is unauthenticated, so even a recognized reason is only a hint for logging and operator display, and the client treats an unrecognized one as [plain text](#definitions).
 
@@ -338,11 +376,11 @@ Every other handshake-phase failure - a client-side rejection of `server/init`, 
 
 Implementations SHOULD apply a timeout (e.g., 30 seconds) for each side to receive the next expected message during the prologue and Noise-handshake phases.
 
-### <a id="re-handshake"></a><a id="section-7.8"></a>7.8. Re-handshake
+### <a id="re-handshake"></a><a id="section-7.9"></a>7.9. Re-handshake
 
 The server MAY rerun the Noise handshake in transport mode to swap session keys without closing the WebSocket - typically to promote the session to paired after a successful [pairing](#pairing) or to switch from Sentinel to a pairing PSK. The server SHOULD re-handshake to rotate session keys on long-running connections.
 
-The server initiates, as in the original handshake. The two [`noise/handshake`](#client--server-noisehandshake) messages are sent as encrypted binary messages inside the current channel; `psk_id` and `psk_category` in noise message 1 select the PSK for the new session. `client/init` and `server/init` are not re-sent - the static keys, `client_id`, `server_id`, and `cipher` carry over. The new handshake's prologue is the prior handshake's hash `h`. Once the new keys are in place, the server MUST send [`server/activate`](#server--client-serveractivate) as its first message under the new keys. Neither [`server/hello`](#server--client-serverhello) nor [`client/hello`](#client--server-clienthello) is re-sent. That activation is a subsequent one on the same connection. The activation rules, including those for omitted `active_roles`, apply under the newly matched PSK.
+The server initiates, as in the original handshake. The two [`noise/handshake`](#client--server-noisehandshake) messages are sent as encrypted binary messages inside the current channel; `psk_id` and `psk_category` in noise message 1 select the PSK for the new session. `client/init` and `server/init` are not re-sent - the core version, the static keys, `client_id`, `server_id`, and `cipher` carry over. The new handshake's prologue is the prior handshake's hash `h`. Once the new keys are in place, the server MUST send [`server/activate`](#server--client-serveractivate) as its first message under the new keys. Neither [`server/hello`](#server--client-serverhello) nor [`client/hello`](#client--server-clienthello) is re-sent. That activation is a subsequent one on the same connection. The activation rules, including those for omitted `active_roles`, apply under the newly matched PSK.
 
 The server MUST NOT start new application messages after sending Noise message 1, nor the client after receiving it, except for the handshake, `server/activate`, and [`client/goodbye`](#client--server-clientgoodbye). This restriction ends when the server sends, or the client receives, the new `server/activate`.
 
@@ -353,6 +391,49 @@ The server MUST tolerate valid old-key application messages received before Nois
 - It MAY discard [`client/time`](#client--server-clienttime) in the same way.
 
 Connection state, such as open streams with their buffered data or the [time filter](#clock-synchronization), persists across a re-handshake; only the session keys and what the handshake itself derives change.
+
+### <a id="version-1-connections"></a><a id="section-7.10"></a>7.10. Version 1 connections
+
+Core version `1` is defined by the [1.0.0 release](https://github.com/Sendspin/spec/tree/1.0.0) of this specification. A connection whose [`version`](#server--client-serverinit) is `1` follows that release. Of this document, only the rules that name version 1 connections apply to it.
+
+Clients and servers MUST implement version 2. A server SHOULD also implement version 1, and a client MAY. The client lists `2` in the `versions` of every [`client/init`](#client--server-clientinit), and MUST NOT leave it out after a failed connection or a [`server/error`](#server--client-servererror).
+
+The **X448 identifier** of a client or server is its `client_id` or `server_id` on a version 1 connection. It is derived from its X448 public key alone:
+
+```
+X448 identifier = base64url(SHA-512("sendspin-id-v1" || x448 public key)[0..31])
+```
+
+The reference vector for `x448 = 0x00 0x01 … 0x37`:
+
+```
+X448 identifier = 0x08b4ccf016838769a2d738a12ffddb8d816ecb396e67614e7253f03298311a86
+                = base64url "CLTM8BaDh2mi1zihL_3bjYFuyzluZ2FOclPwMpgxGoY"
+```
+
+**Identifier migration:** A client or server that implemented version 1 before version 2 MUST keep its X448 keypair. What the other side stored under its X448 identifier, such as a [pairing record](#pairing-records), an [operator approval](#unpaired-access) or the [last-playback server](#multiple-servers-server-initiated), then moves to the `client_id` or `server_id` it has on version 2 connections. The move applies only to a side that implements version 1 or once did:
+
+- In the handshake of a version 2 connection, a side that finds nothing stored under the other side's `client_id` or `server_id` looks under the other side's X448 identifier instead. A matched PSK's stored `server_id` that equals the server's X448 identifier passes the client's [post-match check](#pre-shared-key).
+- When the handshake completes, the side MUST move what it found under the X448 identifier to that `client_id` or `server_id`, leaving nothing behind. If a pairing record is among it, the side MUST NOT move anything unless the handshake completed under that record's long-term PSK.
+- A [pairing](#pairing) that completes on the connection replaces a pairing record that the side found under the X448 identifier. The side then MUST move the rest in the same way.
+
+The handshake completes for the server when Noise message 2 validates, and for the client when it receives [`server/hello`](#server--client-serverhello).
+
+**Pairing tokens:** A [pairing token](#pairing-token) whose `id_version` is `1` carries the client's X448 identifier as its `client_id`. A token fixed before the client implemented version 2 is one, and a client that implements version 1 MAY expose one next to its token with `id_version` `2`. On a version 2 connection, the server treats the decoded `client_id` of such a token as matching the connection's `client_id` when it matches the client's X448 identifier.
+
+**Pairing without ML-KEM-1024:** A server MUST NOT send the pairing [`server/activate`](#server--client-serveractivate) unless its operator has confirmed the pairing, when either of these holds:
+
+- The connection is a version 1 connection.
+- The pairing token's `id_version` is `1`.
+
+Before the operator confirms, the server MUST tell the operator that the pairing lacks the protection of ML-KEM-1024. When the pairing token's `id_version` is `1` on a version 2 connection, it MUST also tell the operator to enter the client's token whose `id_version` is `2` instead, if the client has one.
+
+**Security properties:** On a version 2 connection the following rest on X448 alone:
+
+- Against another holder of a [pairing token](#pairing-token) whose `id_version` is `1`, the client's authentication to the server.
+- The move of what a side stores under the other side's X448 identifier, when no pairing record is among it, in an identifier migration.
+- Against a party able to complete a pairing, the replacement of a pairing record that a side stores under the other side's X448 identifier.
+- The secrecy of a [static pairing code](#static-pairing-code-flow) that was used in a pairing attempt on a version 1 connection.
 
 ## <a id="communication"></a><a id="section-8"></a>8. Communication
 
@@ -582,7 +663,8 @@ First message sent by the client after the WebSocket connection is established. 
 
 - `keys`: object - client's static public keys. The server derives the `client_id` from them, see [Identities](#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue). The server MUST ignore an unrecognized member
   - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
-- `versions`: integer[] - versions of the core message format that the client implements (independent of role versions), at least one. Clients MUST send `[1]`. Servers MUST ignore entries they do not implement
+  - `mlkem1024?`: string - ML-KEM-1024 public key, 1568 bytes base64url-encoded without padding (2091 characters), required if `versions` holds `2`, absent otherwise
+- `versions`: integer[] - versions of the core message format that the client implements (independent of role versions), at least one. [Version 1 connections](#version-1-connections) gives the entries a client sends. Servers MUST ignore entries they do not implement
 - `cipher`: 'ChaChaPoly' | 'AESGCM' - Noise cipher the client picked for this connection. See [Ciphers](#ciphers)
 
 The server selects the highest entry of `versions` that it implements and returns it as `version` in [`server/init`](#server--client-serverinit). When it implements none, it answers with [`server/error`](#server--client-servererror) reason `'unsupported_version'` (see [Failure handling](#failure-handling)). The selected version is the core version of the connection. A client MUST close the connection on a `server/init` whose `version` is not an entry of the `versions` it sent.
@@ -595,6 +677,7 @@ The server sends `server/init` immediately followed by the first [`noise/handsha
 
 - `keys`: object - server's static public keys. The client derives the `server_id` from them, see [Identities](#identities). The client MUST ignore an unrecognized member
   - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
+  - `mlkem1024?`: string - ML-KEM-1024 public key, 1568 bytes base64url-encoded without padding (2091 characters), required if `version` is `2`, absent otherwise
 - `version`: integer - version of the core message format that the connection uses (independent of role versions): the highest entry of the client's `versions` that the server implements
 
 ### <a id="client--server-noisehandshake"></a><a id="section-10.3"></a>10.3. Client ↔ Server: `noise/handshake`
@@ -969,7 +1052,7 @@ Connections may be lost without this message (e.g., crash, network loss). Client
 
 ## <a id="pairing"></a><a id="section-11"></a>11. Pairing
 
-Pairing is the one-time setup that mutually authenticates a client and a server. The pairing flow uses the same WebSocket endpoint and [`KKpsk2`](#encryption) Noise pattern as every other connection; only the PSK fed into the handshake and the client's post-handshake routing differ (see [Pre-shared key](#pre-shared-key)). After any successful pairing both sides persist the new pairing record, then the server initiates an in-band [re-handshake](#re-handshake) to the newly delivered `long_term_psk`, promoting the channel to a paired session without closing the WebSocket.
+Pairing is the one-time setup that mutually authenticates a client and a server. The pairing flow uses the same WebSocket endpoint and [Noise handshake](#encryption) as every other connection; only the PSK fed into the handshake and the client's post-handshake routing differ (see [Pre-shared key](#pre-shared-key)). After any successful pairing both sides persist the new pairing record, then the server initiates an in-band [re-handshake](#re-handshake) to the newly delivered `long_term_psk`, promoting the channel to a paired session without closing the WebSocket.
 
 This specification defines three pairing methods. Servers MUST implement all three; clients MUST implement the pairing PSK method and MAY implement additionally other methods.
 
@@ -981,7 +1064,7 @@ This specification defines three pairing methods. Servers MUST implement all thr
 
 A code-based pairing runs over a Sentinel-keyed connection: the channel is unauthenticated until a [PAKE](#pake) round completes. The round establishes trust from scratch and produces a new [long-term PSK](#definitions).
 
-The client reveals the new long-term PSK only after `server_kc` verifies, and only as `wrapped_psk` [sealed under the CPace output](#wrapping): a peer that cannot complete the PAKE - wrong pairing code, or a man in the middle relaying between two handshakes, whose differing `h` gives each leg a different `sid` - neither triggers the reveal nor can unwrap it.
+The client reveals the new long-term PSK only after `server_kc` verifies, and only as `wrapped_psk` [sealed under the PAKE key](#wrapping): a peer that cannot complete the PAKE - wrong pairing code, or a man in the middle relaying between two handshakes, whose differing `h` gives each leg a different `sid` - neither triggers the reveal nor can unwrap it.
 
 Static pairing methods (pairing PSK, static pairing code) do not use the device's out-channel. Dynamic pairing (dynamic pairing code) takes over the out-channel - typically the audio output or display - to emit the per-session pairing code.
 
@@ -1060,14 +1143,14 @@ payload = client_id (32 bytes) || pairing_psk (32 bytes) || id_version (1 byte)
 
 - `client_id` - the raw 32 bytes whose base64url form is the [`client_id`](#identities).
 - `pairing_psk` - the raw 32-byte [pairing PSK](#definitions).
-- `id_version` - the version of the [derivation](#identities) of `client_id`, the number in its `"sendspin-id-v1"` label. MUST be `1`
+- `id_version` - the version of the [derivation](#identities) of `client_id`, the number in its `"sendspin-id-v2"` label. MUST be `2`, or `1` as [Version 1 connections](#version-1-connections) defines
 
-The operator enters the token into the server to begin the flow. The pairing PSK MUST be exposed as the token, not the bare PSK. The server MUST reject a token with an `id_version` other than `1`. Before pairing, it MUST confirm the decoded `client_id` matches the one derived from the connection's [`client/init`](#client--server-clientinit).
+The operator enters the token into the server to begin the flow. The pairing PSK MUST be exposed as the token, not the bare PSK. The server MUST reject a token with an `id_version` other than `1` or `2`. Before pairing, it MUST confirm the decoded `client_id` matches the one derived from the connection's [`client/init`](#client--server-clientinit).
 
-The reference vector for `client_id = 0x00 0x01 … 0x1f`, `pairing_psk = 0xe0 0xe1 … 0xff` and `id_version = 0x01`:
+The reference vector for `client_id = 0x00 0x01 … 0x1f`, `pairing_psk = 0xe0 0xe1 … 0xff` and `id_version = 0x02`:
 
 ```
-SP:0AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYP6BYPC4PSOLZXH5DU6V97M5XXO74HR6LZ7J5PW674PT6X37T6757YB
+SP:0AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYP6BYPC4PSOLZXH5DU6V97M5XXO74HR6LZ7J5PW674PT6X37T6757YC
 ```
 
 ### <a id="dynamic-pairing-code-flow"></a><a id="section-11.6"></a>11.6. Dynamic pairing code flow
@@ -1096,7 +1179,7 @@ sequenceDiagram
         Note over Server: Operator enters pairing code
         Server->>Client: server/pair-auth (pake_msg_1)
         Client->>Server: client/pair-auth (pake_msg_2)
-        Server->>Client: server/pair-confirm (server_kc)
+        Server->>Client: server/pair-confirm (pake_msg_3, server_kc)
         Note over Client: Verify server_kc
         opt server_kc fails
             Client->>Server: client/pair-retry
@@ -1113,7 +1196,7 @@ sequenceDiagram
 **Binding values:** The dynamic pairing code flow introduces three values across two messages that bind the pairing code to the underlying Noise handshake:
 
 - `nonce_A` - 32 bytes drawn from a [CSPRNG](#definitions) by the server, sent in the first round's [`server/pair-init`](#server--client-serverpair-init), base64url-encoded (43 characters).
-- `nonce_B` - 32 bytes drawn from a [CSPRNG](#definitions) by the client, kept private until [`client/pair-confirm`](#client--server-clientpair-confirm) reveals it as `wrapped_nonce_B`, [sealed under the CPace output](#wrapping).
+- `nonce_B` - 32 bytes drawn from a [CSPRNG](#definitions) by the client, kept private until [`client/pair-confirm`](#client--server-clientpair-confirm) reveals it as `wrapped_nonce_B`, [sealed under the PAKE key](#wrapping).
 - `commit_B` - `SHA-512("sendspin-pair-commit-v1" || nonce_B)`, sent by the client in [`client/pair-init`](#client--server-clientpair-init) before any value from the server is known (64 bytes base64url-encoded, 86 characters). Locks the client's contribution to the pairing code derivation.
 
 **Pairing code derivation:** Both formats derive the pairing code from the same digest of the Noise handshake hash `h` and the two nonces:
@@ -1126,7 +1209,7 @@ digits:   code_int = uint256_be(digest) mod 10^6
 qr_code:  code     = digest[0..23]
 ```
 
-The hash input is the UTF-8 bytes of the literal label `"sendspin-pairing-code-derive-v1"` (no separator, no NUL terminator) followed by `h` (64 bytes, raw), `nonce_A` (32 bytes, raw), and `nonce_B` (32 bytes, raw); the digest is the first 32 bytes of the SHA-512 output. In the `'digits'` format the 32-byte digest is interpreted as an unsigned big-endian 256-bit integer and reduced modulo 10^6, zero-padded on the left to exactly 6 ASCII digits. The pairing code bytes fed into CPace as `PRS` are these 6 ASCII digits - the same per-digit encoding as the static pairing code. In the `'qr_code'` format the pairing code is binary - the first 24 bytes of the digest - and the code bytes fed into CPace as `PRS` are these 24 raw bytes.
+The hash input is the UTF-8 bytes of the literal label `"sendspin-pairing-code-derive-v1"` (no separator, no NUL terminator) followed by `h` (64 bytes, raw), `nonce_A` (32 bytes, raw), and `nonce_B` (32 bytes, raw); the digest is the first 32 bytes of the SHA-512 output. In the `'digits'` format the 32-byte digest is interpreted as an unsigned big-endian 256-bit integer and reduced modulo 10^6, zero-padded on the left to exactly 6 ASCII digits. The pairing code bytes fed into the [PAKE](#pake) as `PRS` are these 6 ASCII digits - the same per-digit encoding as the static pairing code. In the `'qr_code'` format the pairing code is binary - the first 24 bytes of the digest - and the code bytes fed into the [PAKE](#pake) as `PRS` are these 24 raw bytes.
 
 **Digits emission:** A client that displays the pairing code follows [Pairing code presentation](#pairing-code-presentation). A client that speaks it does so from audio it bundles itself - recordings or a synthesizer - and the server supplies none. A speaking client SHOULD use the best-matching language it supports, treating the server's [`languages`](#server--client-serverhello) as the language priority list under [RFC 4647](https://www.rfc-editor.org/rfc/rfc4647#section-3.4) Lookup matching, and falling back to its own default when nothing matches. Spoken emission reads single digits in the [presentation groups](#pairing-code-presentation) and SHOULD leave a short gap between digits and a longer one between groups.
 
@@ -1142,11 +1225,11 @@ SP:14DQ6FY7E4XTOP9HJ5LV6Z3PO57YPD4XT6T97N5Y
 
 **Application link:** A pairing code conveyed through `'app'` crosses a link between the client and the application that this specification does not secure; protecting it is left to whoever provides them. Pairing is then only as strong as that link: whoever can alter the code has the operator enter a code of their choosing, so the server pairs with them, and whoever can read it holds the code as the operator does.
 
-**Client verification:** On receipt of [`server/pair-confirm`](#server--client-serverpair-confirm), the client verifies the CPace MCF tag `server_kc`. On failure the client answers with [`client/pair-retry`](#client--server-clientpair-retry) or [`pair/abort`](#client--server-pairabort); see [Rounds](#rounds). The binding values, and so the pairing code, are unchanged across rounds: a client that displays it keeps showing it, and a client that speaks it speaks it again in each round.
+**Client verification:** On receipt of [`server/pair-confirm`](#server--client-serverpair-confirm), the client verifies the confirmation tag `server_kc`. On failure the client answers with [`client/pair-retry`](#client--server-clientpair-retry) or [`pair/abort`](#client--server-pairabort); see [Rounds](#rounds). The binding values, and so the pairing code, are unchanged across rounds: a client that displays it keeps showing it, and a client that speaks it speaks it again in each round.
 
 **Server verification:** When [`client/pair-confirm`](#client--server-clientpair-confirm) arrives, the server verifies, in this order:
 
-1. CPace MCF tag `client_kc`
+1. Confirmation tag `client_kc`
 2. `wrapped_nonce_B` [unwraps](#wrapping) to a `nonce_B` with `SHA-512("sendspin-pair-commit-v1" || nonce_B) == commit_B`
 3. `derived_code(h, nonce_A, nonce_B) == code_entered`
 
@@ -1154,7 +1237,7 @@ A failed key confirmation results in [`pair/abort`](#client--server-pairabort) w
 
 #### <a id="rounds"></a><a id="section-11.6.1"></a>11.6.1. Rounds
 
-An attempt runs **rounds** against the same pairing code. A round begins with [`server/pair-init`](#server--client-serverpair-init) and ends with the client's verification of `server_kc` from [`server/pair-confirm`](#server--client-serverpair-confirm), or with the attempt. Within it the client emits the code, the operator enters it, and a separate CPace run - fresh scalars, its own `sid` - follows. On a verified `server_kc` the client continues with [`client/pair-confirm`](#client--server-clientpair-confirm). On failure the client either sends [`client/pair-retry`](#client--server-clientpair-retry), asking for another round, or ends the attempt with [`pair/abort`](#client--server-pairabort) reason `'pairing_code_mismatch'`. The client SHOULD retry, and MUST abort instead at the round limit. A retry keeps the attempt, its pairing code, and its running [attempt timeout](#entering-and-leaving-pairing) in place; the server begins the next round with a new `server/pair-init`.
+An attempt runs **rounds** against the same pairing code. A round begins with [`server/pair-init`](#server--client-serverpair-init) and ends with the client's verification of `server_kc` from [`server/pair-confirm`](#server--client-serverpair-confirm), or with the attempt. Within it the client emits the code, the operator enters it, and a separate PAKE run - fresh secrets, its own `sid` - follows. On a verified `server_kc` the client continues with [`client/pair-confirm`](#client--server-clientpair-confirm). On failure the client either sends [`client/pair-retry`](#client--server-clientpair-retry), asking for another round, or ends the attempt with [`pair/abort`](#client--server-pairabort) reason `'pairing_code_mismatch'`. The client SHOULD retry, and MUST abort instead at the round limit. A retry keeps the attempt, its pairing code, and its running [attempt timeout](#entering-and-leaving-pairing) in place; the server begins the next round with a new `server/pair-init`.
 
 Once a [pairing window](#pairing-window) has counted 20 rounds - the **round limit** - the client MUST abort rather than retry; the window is [exhausted](#pairing-window) and further attempts wait for a new one. A client MAY apply a lower limit, and MAY likewise abort rather than retry short of it.
 
@@ -1187,7 +1270,7 @@ sequenceDiagram
     Note over Server: Operator enters static pairing code
     Server->>Client: server/pair-auth (pake_msg_1)
     Client->>Server: client/pair-auth (pake_msg_2)
-    Server->>Client: server/pair-confirm (server_kc)
+    Server->>Client: server/pair-confirm (pake_msg_3, server_kc)
     Note over Client: Verify server_kc
     Client->>Server: client/pair-confirm (client_kc)
     Note over Server: Verify client_kc
@@ -1197,9 +1280,9 @@ sequenceDiagram
     Note over Client,Server: Both sides persist the pairing record. Server re-handshakes to the new long-term PSK, then sends server/activate.
 ```
 
-**Client verification:** On receipt of [`server/pair-confirm`](#server--client-serverpair-confirm), the client verifies the CPace MCF tag `server_kc`. On failure the client sends [`pair/abort`](#client--server-pairabort) with reason `'pairing_code_mismatch'`.
+**Client verification:** On receipt of [`server/pair-confirm`](#server--client-serverpair-confirm), the client verifies the confirmation tag `server_kc`. On failure the client sends [`pair/abort`](#client--server-pairabort) with reason `'pairing_code_mismatch'`.
 
-**Server verification:** When [`client/pair-confirm`](#client--server-clientpair-confirm) arrives, the server verifies the CPace MCF tag `client_kc` before processing [`client/pair-finalize`](#client--server-clientpair-finalize). On failure the server sends [`pair/abort`](#client--server-pairabort) with reason `'pairing_code_mismatch'` and discards the received `wrapped_psk`. On success it processes `client/pair-finalize`, [unwrapping](#wrapping) the PSK.
+**Server verification:** When [`client/pair-confirm`](#client--server-clientpair-confirm) arrives, the server verifies the confirmation tag `client_kc` before processing [`client/pair-finalize`](#client--server-clientpair-finalize). On failure the server sends [`pair/abort`](#client--server-pairabort) with reason `'pairing_code_mismatch'` and discards the received `wrapped_psk`. On success it processes `client/pair-finalize`, [unwrapping](#wrapping) the PSK.
 
 ### <a id="pairing-window"></a><a id="section-11.8"></a>11.8. Pairing window
 
@@ -1250,57 +1333,57 @@ A decoder MUST reject malformed input, including a payload shorter than its vers
 
 ### <a id="pake"></a><a id="section-11.11"></a>11.11. PAKE
 
-The code-based pairing flows use **CPACE-X448-SHAKE256** as the PAKE construction, defined in [draft-irtf-cfrg-cpace-21](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/21/). The protocol runs in initiator-responder mode with explicit Mutual Confirmation Flow (MCF). The server takes role `A` (initiator); the client takes role `B` (responder).
+The code-based pairing flows use **CPaceOQUAKE** as the PAKE construction, defined in [draft-vos-cfrg-pqpake-05](https://datatracker.ietf.org/doc/draft-vos-cfrg-pqpake/05/). It runs CPace and then the ML-KEM-based PAKE OQUAKE, keyed by the CPace output. The server is the initiator and the client the responder. Sendspin uses a configuration of its own, defined under Section 9.6 of the draft:
 
-Sendspin instantiates CPace's inputs as follows:
+- Identifier: `sendspin-cpaceoquake-x448-mlbuaskem1024`
+- CPace-Group: `CPACE-X448-SHAKE256`
+- CPace-Hash: SHAKE-256
+- `Ny`: 56
+- BUA-sKEM: ML-BUA-sKEM-1024
+- PAKE-KDF: HKDF-SHA-512
+- `Nr`: 64, `Nkc`: 32, `Nkey`: 32
+- DST: the SHA3-256 hash of the identifier, `0xbfc947c1dd46a2c5a7ba16fd2a378964c9fcab6b92bbf08c5095cc2ac420012e`
+
+Sendspin instantiates the inputs as follows:
 
 - `PRS` - the pairing code as a byte string: the literal decimal digits as UTF-8 (e.g., `0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38` for the pairing code `"12345678"`), or in the `'qr_code'` emission format the raw 24-byte code.
 - `sid` - the UTF-8 bytes `"sendspin-pair-pake-v1"` || `h` || `pairing_index` || `round`. `h` is the Noise handshake hash (64 bytes, raw) available immediately after Noise transport mode begins; `pairing_index` is the number of pairing [`server/activate`](#server--client-serveractivate) messages sent since the last Noise handshake, encoded as a big-endian uint32 (4 bytes); `round` is the number of the [round](#rounds) within the attempt, 1 for the first - always 1 in the static pairing code flow - encoded as a big-endian uint32 (4 bytes).
-- `CI` - empty.
-- `ADa` - the UTF-8 bytes `"server"`.
-- `ADb` - the UTF-8 bytes `"client"`.
+- `public_context` - `EncodePublicContext(sid)`, with `U`, `S` and `extra` left out.
+- `secret_context` - none.
 
-The four pairing message fields carry the corresponding CPace values, base64url-encoded without padding:
+The server runs `CPaceOQUAKE.Init` and `CPaceOQUAKE.InitiatorFinish`, the client `CPaceOQUAKE.Respond` and `CPaceOQUAKE.ResponderFinish`. The pairing message fields carry the protocol messages in the encoding of Appendix C of the draft, base64url-encoded without padding:
 
-| Sendspin field | Carried in | CPace value | Bytes | base64url length |
+| Sendspin field | Carried in | CPaceOQUAKE value | Bytes | base64url length |
 |---|---|---|---|---|
-| `pake_msg_1` | [`server/pair-auth`](#server--client-serverpair-auth) | `Ya` (server's public share) | 56 | 75 |
-| `pake_msg_2` | [`client/pair-auth`](#client--server-clientpair-auth) | `Yb` (client's public share) | 56 | 75 |
-| `server_kc` | [`server/pair-confirm`](#server--client-serverpair-confirm) | `Ta` (server's MCF tag, HMAC-SHA-512) | 64 | 86 |
-| `client_kc` | [`client/pair-confirm`](#client--server-clientpair-confirm) | `Tb` (client's MCF tag, HMAC-SHA-512) | 64 | 86 |
+| `pake_msg_1` | [`server/pair-auth`](#server--client-serverpair-auth) | `init_msg` = `Ya` | 56 | 75 |
+| `pake_msg_2` | [`client/pair-auth`](#client--server-clientpair-auth) | `resp_msg` = `Yb` \|\| `s` \|\| `T` \|\| `rho` | 1716 | 2288 |
+| `pake_msg_3` | [`server/pair-confirm`](#server--client-serverpair-confirm) | `msg3` = `ct` \|\| `h` | 1600 | 2134 |
 
-The MCF tags follow the [key confirmation](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-cpace-21#section-10.4) section of the draft, with HMAC-SHA-512 as the MAC:
-
-```
-mac_key = SHAKE-256("CPaceMac" || sid || ISK), 64 bytes of output
-Ta      = HMAC-SHA-512(mac_key, lv_cat(Ya, ADa))
-Tb      = HMAC-SHA-512(mac_key, lv_cat(Yb, ADb))
-```
-
-The reference vector for the draft's X448 test vector (Appendix B.2, with `ADa = "ADa"` and `ADb = "ADb"`):
+The **PAKE key** is the 32-byte key `SK` that `InitiatorFinish` and `ResponderFinish` return. CPaceOQUAKE has no confirmation tags of its own, so both sides derive the **confirmation tags** `server_kc` and `client_kc` from `SK`:
 
 ```
-mac_key = 0x47b2071be98d73ea55609ec71f5c7b640e52d41599f5d39c5e8354619e34575c
-            5aa36b0f16aaff6aa9a920e9c631e1035e9a837da5a71c4db6e9cff976c75685
-Ta      = 0xcf882e6c856fda896fe5bc72835ee344e4072e65cc5aeb02efee072254a2fff2
-            3ebd5b2cdf11441523249670b10a8d5f4ccf28712e4d09a213ecbcd59e972f09
-Tb      = 0x6a180d973fb16752db6e10108f76f85d2d736d54eedbacad273ffbde0ac2e290
-            31a3432d69503c819094de1fc1ce1e56c093fa6d436326529e3e4ffc7a2cedb3
+mac_key   = SHA-512("sendspin-pair-mac-v1" || sid || SK)
+server_kc = HMAC-SHA-512(mac_key, "server")
+client_kc = HMAC-SHA-512(mac_key, "client")
 ```
+
+The hash input is the UTF-8 bytes of the literal label (no separator, no NUL terminator) followed by `sid` (raw) and `SK` (raw). The HMAC messages are the UTF-8 bytes `"server"` and `"client"`. Each tag is 64 bytes (86 characters).
+
+**Note:** `ResponderFinish` returns a key whether or not the two sides used the same pairing code. The client learns the outcome from `server_kc`.
 
 ### <a id="wrapping"></a><a id="section-11.12"></a>11.12. Wrapping
 
-In the code-based flows, two values cross the wire only sealed under the CPace output: the new long-term PSK, carried as `wrapped_psk` in [`client/pair-finalize`](#client--server-clientpair-finalize), and - in the dynamic pairing code flow - the commitment opening `nonce_B`, carried as `wrapped_nonce_B` in [`client/pair-confirm`](#client--server-clientpair-confirm). Both sides derive a key per field:
+In the code-based flows, two values cross the wire only sealed under the PAKE key: the new long-term PSK, carried as `wrapped_psk` in [`client/pair-finalize`](#client--server-clientpair-finalize), and - in the dynamic pairing code flow - the commitment opening `nonce_B`, carried as `wrapped_nonce_B` in [`client/pair-confirm`](#client--server-clientpair-confirm). Both sides derive a key per field:
 
 ```
-K_wrap = SHA-512(label || sid || ISK)[0..31]
+K_wrap = SHA-512(label || sid || PAKE key)[0..31]
 ```
 
-with `label` `"sendspin-pair-psk-wrap-v1"` for `wrapped_psk` and `"sendspin-pair-nonce-wrap-v1"` for `wrapped_nonce_B`. The hash input is the UTF-8 bytes of the literal label (no separator, no NUL terminator) followed by `sid` (the CPace session id defined in [PAKE](#pake), raw) and `ISK` (the 64-byte CPace intermediate session key, raw); `K_wrap` is the first 32 bytes of the output. To wrap, the client encrypts the 32-byte value with the AEAD of the connection's negotiated [cipher](#ciphers), key `K_wrap`, a 12-byte all-zero nonce, and empty associated data; the field carries the 48-byte ciphertext-plus-tag, base64url-encoded without padding (64 characters). To unwrap, the server decrypts with the same AEAD, key, and nonce, recovering the 32-byte value.
+with `label` `"sendspin-pair-psk-wrap-v1"` for `wrapped_psk` and `"sendspin-pair-nonce-wrap-v1"` for `wrapped_nonce_B`. The hash input is the UTF-8 bytes of the literal label (no separator, no NUL terminator) followed by `sid` (the session id defined in [PAKE](#pake), raw) and the [PAKE key](#pake) (raw); `K_wrap` is the first 32 bytes of the output. To wrap, the client encrypts the 32-byte value with the AEAD of the connection's negotiated [cipher](#ciphers), key `K_wrap`, a 12-byte all-zero nonce, and empty associated data; the field carries the 48-byte ciphertext-plus-tag, base64url-encoded without padding (64 characters). To unwrap, the server decrypts with the same AEAD, key, and nonce, recovering the 32-byte value.
 
 ### <a id="protocol-errors"></a><a id="section-11.13"></a>11.13. Protocol errors
 
-A condition during pairing that no conformant peer produces - a malformed or missing field, a CPace share with the wrong length or encoding a low-order point, a revealed nonce that does not match its commitment, an entered code that fails the binding check, a `wrapped_nonce_B` or `wrapped_psk` that fails to decrypt, a delivered long-term PSK equal to the Sentinel PSK or to the pairing PSK the connection is keyed by - is a **protocol error**: the detecting side closes the WebSocket without sending any application-level error message, and persists nothing.
+A condition during pairing that no conformant peer produces - a malformed or missing field, a PAKE message with the wrong length, a CPace share encoding a low-order point, a revealed nonce that does not match its commitment, an entered code that fails the binding check, a `wrapped_nonce_B` or `wrapped_psk` that fails to decrypt, a delivered long-term PSK equal to the Sentinel PSK or to the pairing PSK the connection is keyed by - is a **protocol error**: the detecting side closes the WebSocket without sending any application-level error message, and persists nothing.
 
 ### <a id="client--server-clienthello-pair-method-descriptor"></a><a id="section-11.14"></a>11.14. Client → Server: `client/hello` pair-method descriptor
 
@@ -1350,21 +1433,22 @@ On the first round's message the client derives the pairing code. On each receip
 
 #### <a id="server--client-serverpair-auth"></a><a id="section-11.15.4"></a>11.15.4. Server → Client: `server/pair-auth`
 
-Server's CPace public share. Sent once the server has both received [`client/pair-init`](#client--server-clientpair-init) and obtained the pairing code from the operator. In the static pairing code flow the pairing code is available to the operator from the start; in the dynamic pairing code flow the client emits it after [`server/pair-init`](#server--client-serverpair-init).
+Server's first PAKE message. Sent once the server has both received [`client/pair-init`](#client--server-clientpair-init) and obtained the pairing code from the operator. In the static pairing code flow the pairing code is available to the operator from the start; in the dynamic pairing code flow the client emits it after [`server/pair-init`](#server--client-serverpair-init).
 
-- `pake_msg_1`: string - server's CPace public share `Ya` (56 bytes base64url-encoded, 75 characters). See [PAKE](#pake)
+- `pake_msg_1`: string - server's `init_msg` (56 bytes base64url-encoded, 75 characters). See [PAKE](#pake)
 
 #### <a id="client--server-clientpair-auth"></a><a id="section-11.15.5"></a>11.15.5. Client → Server: `client/pair-auth`
 
-Client's CPace public share, sent in response to [`server/pair-auth`](#server--client-serverpair-auth).
+Client's PAKE message, sent in response to [`server/pair-auth`](#server--client-serverpair-auth).
 
-- `pake_msg_2`: string - client's CPace public share `Yb` (56 bytes base64url-encoded, 75 characters). See [PAKE](#pake)
+- `pake_msg_2`: string - client's `resp_msg` (1716 bytes base64url-encoded, 2288 characters). See [PAKE](#pake)
 
 #### <a id="server--client-serverpair-confirm"></a><a id="section-11.15.6"></a>11.15.6. Server → Client: `server/pair-confirm`
 
-Server's MCF tag, sent after the server has derived its CPace session key from `Yb`.
+Server's last PAKE message and confirmation tag, sent after the server has derived the PAKE key from `pake_msg_2`.
 
-- `server_kc`: string - server's MCF tag `Ta` (64 bytes base64url-encoded, 86 characters). See [PAKE](#pake)
+- `pake_msg_3`: string - server's `msg3` (1600 bytes base64url-encoded, 2134 characters). See [PAKE](#pake)
+- `server_kc`: string - server's confirmation tag (64 bytes base64url-encoded, 86 characters). See [PAKE](#pake)
 
 On receipt, the client verifies `server_kc` before sending [`client/pair-confirm`](#client--server-clientpair-confirm); see [Dynamic pairing code flow](#dynamic-pairing-code-flow) / [Static pairing code flow](#static-pairing-code-flow).
 
@@ -1376,16 +1460,16 @@ No payload fields.
 
 #### <a id="client--server-clientpair-confirm"></a><a id="section-11.15.8"></a>11.15.8. Client → Server: `client/pair-confirm`
 
-Client's MCF tag, plus (in the dynamic pairing code flow) the sealed opening of the earlier commitment. In code-based pairing, the client sends [`client/pair-finalize`](#client--server-clientpair-finalize) immediately after this message without waiting for a server response.
+Client's confirmation tag, plus (in the dynamic pairing code flow) the sealed opening of the earlier commitment. In code-based pairing, the client sends [`client/pair-finalize`](#client--server-clientpair-finalize) immediately after this message without waiting for a server response.
 
-- `client_kc`: string - client's MCF tag `Tb` (64 bytes base64url-encoded, 86 characters). See [PAKE](#pake)
+- `client_kc`: string - client's confirmation tag (64 bytes base64url-encoded, 86 characters). See [PAKE](#pake)
 - `wrapped_nonce_B?`: string - 48-byte [wrapping](#wrapping) of the preimage of `commit_B` sent earlier in [`client/pair-init`](#client--server-clientpair-init), base64url-encoded (64 characters), required in the [dynamic pairing code flow](#dynamic-pairing-code-flow), absent otherwise
 
 On receipt, the server verifies before processing [`client/pair-finalize`](#client--server-clientpair-finalize); see [Dynamic pairing code flow](#dynamic-pairing-code-flow) / [Static pairing code flow](#static-pairing-code-flow).
 
 #### <a id="client--server-clientpair-finalize"></a><a id="section-11.15.9"></a>11.15.9. Client → Server: `client/pair-finalize`
 
-Delivers the long-term PSK established by this pairing. In flows that include a PAKE round, this message is sent immediately after [`client/pair-confirm`](#client--server-clientpair-confirm) without waiting for a server response, and carries the PSK [wrapped](#wrapping) under the CPace output. In the [pairing PSK flow](#pairing-psk-flow), it is sent immediately after [`client/pair-init`](#client--server-clientpair-init) without waiting for a server response, carrying the PSK directly. Exactly one of the two fields is present.
+Delivers the long-term PSK established by this pairing. In flows that include a PAKE round, this message is sent immediately after [`client/pair-confirm`](#client--server-clientpair-confirm) without waiting for a server response, and carries the PSK [wrapped](#wrapping) under the PAKE key. In the [pairing PSK flow](#pairing-psk-flow), it is sent immediately after [`client/pair-init`](#client--server-clientpair-init) without waiting for a server response, carrying the PSK directly. Exactly one of the two fields is present.
 
 - `long_term_psk?`: string - 43-character base64url-encoded 32-byte [long-term PSK](#definitions) (no padding), required in the [pairing PSK flow](#pairing-psk-flow), absent otherwise
 - `wrapped_psk?`: string - 64-character base64url-encoded 48-byte [wrapping](#wrapping) of the new [long-term PSK](#definitions) (no padding), required in the code-based flows, absent otherwise
