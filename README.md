@@ -1364,7 +1364,7 @@ The `player@v1_support` object in [`client/hello`](#client--server-clienthello) 
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST ignore entries whose `codec` they do not recognize, also when that leaves none
     - `channels`: integer - supported number of channels, range 1-8 (e.g., 1 = mono, 2 = stereo); 1 or 2 for `'opus'`
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100)
-    - `bit_depth`: integer - bit depth for this format (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, ignored for `'opus'`
+    - `bit_depth`: integer - bit depth for this format (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, any integer for `'opus'`, where its value is ignored
   - `buffer_capacity`: integer - maximum total size in bytes of outstanding audio chunks, as defined in [Player buffer accounting](#player-buffer-accounting)
 
 A format is one of the `supported_formats` entries when an entry has the same `codec`, `channels` and `sample_rate`, and for `'pcm'` and `'flac'` the same `bit_depth`.
@@ -1404,7 +1404,7 @@ The `player` object in [`client/state`](#client--server-clientstate) has this st
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST treat a `format` whose `codec` they do not recognize as absent
     - `channels`: integer - number of channels (e.g., 1 = mono, 2 = stereo)
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100, 48000)
-    - `bit_depth`: integer - bit depth (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, ignored for `'opus'`
+    - `bit_depth`: integer - bit depth (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, any integer for `'opus'`, where its value is ignored
   - `multichannel_group?`: object - the [multichannel group](#multichannel-groups) this player is a member of, absent when it is a member of none
     - `id`: string - identifier of the multichannel group: 32 bytes, base64url-encoded without padding (43 characters). Whoever forms the multichannel group, a server or the device itself, MUST draw them from a [CSPRNG](#definitions). A value that is not 43 base64url characters is a protocol error: the receiver MUST close the connection
     - `name?`: string - friendly name of the multichannel group, [plain text](#definitions), absent when the multichannel group has no name. MUST be at most 64 bytes in UTF-8
@@ -1446,7 +1446,7 @@ The `player` object in [`stream/start`](#server--client-streamstart) has this st
   - `codec`: 'opus' | 'flac' | 'pcm' - codec to be used
   - `sample_rate`: integer - sample rate to be used
   - `channels`: integer - channels to be used
-  - `bit_depth`: integer - bit depth to be used; ignored for `'opus'`
+  - `bit_depth`: integer - bit depth to be used; any integer for `'opus'`, where its value is ignored
   - `codec_header?`: string - codec header encoded as standard Base64, if necessary (e.g., FLAC)
 
 The format MUST be one the client listed in its [`supported_formats`](#client--server-clienthello-playerv1-support-object). A `stream/start` whose format is not one of the `supported_formats` entries is a protocol error: the client MUST close the connection.
@@ -1668,7 +1668,7 @@ The `source` object in [`client-stream/start`](#client--server-client-streamstar
   - `codec`: 'opus' | 'flac' | 'pcm' - codec to be used
   - `channels`: integer - number of channels, range 1-8; 1 or 2 for `'opus'`
   - `sample_rate`: integer - sample rate to be used
-  - `bit_depth`: integer - ignored for `'opus'`
+  - `bit_depth`: integer - any integer for `'opus'`, where its value is ignored
   - `codec_header?`: string - codec header encoded as standard Base64, if necessary (e.g., FLAC)
 
 A `client-stream/start` with a `source` object received while an input stream is already open replaces the stream format in place.
