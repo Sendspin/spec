@@ -370,6 +370,8 @@ Before sending messages or fields for a feature added by a future revision of th
 
 Noise authentication and the validation, direction, and sequencing rules for recognized messages still apply. A binary message type the receiver implements is still recognized when its role is inactive. An unrecognized value in a known field follows that field's rules, not the rule for ignoring unrecognized fields.
 
+Where a field or an array entry has a fixed set of permitted strings, any other string is a value outside its fixed range, both for confirming support and for the **Invalid fields** rule. This does not apply to a field or message with its own rule for unrecognized values.
+
 **Invalid fields:** A recognized message that lacks a required field, has a field whose JSON type does not match its definition, or has a field value outside the fixed range or length limit its definition gives is a protocol error: the receiver MUST close the connection. A field or message with its own rule for such a case follows that rule instead. An object, entry, or message that another rule tells the receiver to ignore or to treat as absent is left unvalidated.
 
 Message format example:
@@ -922,6 +924,8 @@ Upon receiving this message, the server SHOULD initiate the disconnect.
   - `'concurrent_attempt'` - the client refused the connection under the [multiple-server admission rules](#multiple-servers-server-initiated). The server MAY retry later
   - `'unpaired'` - the client has processed [`server/unpair`](#server--client-serverunpair) from this server. The server SHOULD NOT auto-reconnect
 
+For an unrecognized `reason`, the server SHOULD NOT auto-reconnect.
+
 An auto-reconnect is any new connection made without an operator action, including one prompted by an mDNS response for the client, whether it reports a new service or updates a known one.
 
 While the client's mDNS service is removed, servers SHOULD stop retrying an auto-reconnect and wait for an mDNS response to report the client again.
@@ -1343,7 +1347,7 @@ No payload fields.
 
 #### <a id="client--server-pairabort"></a><a id="section-11.15.11"></a>11.15.11. Client ↔ Server: `pair/abort`
 
-Aborts a pairing attempt, started or not. With reason `'concurrent_attempt'` the sender closes the connection after sending, otherwise the connection stays open. A `pair/abort` received after the receiver has itself ended the attempt has no effect.
+Aborts a pairing attempt, started or not. With reason `'concurrent_attempt'` the sender closes the connection after sending, otherwise the connection stays open. A `pair/abort` received after the receiver has itself ended the attempt has no effect. An unrecognized `reason` is not a protocol error.
 
 - `pairing_index?`: integer - see [Pairing index](#messages), required if the client is the sender, absent otherwise
 - `reason`: string - one of:
