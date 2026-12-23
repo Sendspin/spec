@@ -346,7 +346,7 @@ WebSocket messages may span multiple RFC 6455 frames. Sendspin operates only on 
 
 WebSocket control frames (Ping, Pong, Close; RFC 6455) are not Sendspin messages: they remain valid at any time, are not encrypted at the Noise layer, and Ping/Pong is the expected connection-liveness mechanism.
 
-In field definitions, `?` indicates an optional field (e.g., `field?`: type means the field may be omitted).
+In field definitions, `?` indicates an optional field (e.g., `field?`: type means the field may be omitted). A field whose definition makes it required under a condition (e.g., "required if `source` is not `'none'`") is required when the condition holds. For a field defined as `integer`, the JSON type is a number whose value has no fractional part, such as `48000` or `48000.0`. `null` is not a valid value of any field: a sender omits an optional field instead.
 
 All JSON messages have a `type` field identifying the message and a `payload` object containing message-specific data. The payload structure varies by message type and is detailed in each message section below.
 
@@ -362,11 +362,11 @@ Clients and servers MUST ignore JSON messages with an unrecognized `type`, provi
 
 During [re-handshake](#re-handshake), these ignore rules apply only to messages allowed by the re-handshake rules, including valid messages encrypted with the previous session keys and received by the server before Noise message 2.
 
-Before sending messages or fields for a feature added by a future revision of this specification, or a value outside a range or length limit an earlier revision defined, senders MUST confirm support through role activation or explicit capability negotiation. The feature's specified negotiation fields are exempt from this requirement. Optional informational fields added by this specification to existing messages are also exempt if older receivers can ignore them without changing the message's meaning. Not receiving an error does not prove that the receiver understood or acted on the message. Future revisions of this specification MAY define negotiation fields in existing messages that older receivers can ignore. See [Protocol evolution](#protocol-evolution).
+Before sending messages or fields for a feature added by a future revision of this specification, or a value outside a range or length limit an earlier revision defined, senders MUST confirm support through role activation or explicit capability negotiation. The same holds for a value of a JSON type an earlier revision did not define for the field, and for a message without a field an earlier revision required. The feature's specified negotiation fields are exempt from this requirement. Optional informational fields added by this specification to existing messages are also exempt if older receivers can ignore them without changing the message's meaning. Not receiving an error does not prove that the receiver understood or acted on the message. Future revisions of this specification MAY define negotiation fields in existing messages that older receivers can ignore. See [Protocol evolution](#protocol-evolution).
 
 Noise authentication and the validation, direction, and sequencing rules for recognized messages still apply. A binary message type the receiver implements is still recognized when its role is inactive. An unrecognized value in a known field follows that field's rules, not the rule for ignoring unrecognized fields.
 
-**Out-of-range values:** A field value in a recognized message that is outside the fixed range or length limit its definition gives is a protocol error: the receiver MUST close the connection. A field or message with its own rule for such a value follows that rule instead.
+**Invalid fields:** A recognized message that lacks a required field, has a field whose JSON type does not match its definition, or has a field value outside the fixed range or length limit its definition gives is a protocol error: the receiver MUST close the connection. A field or message with its own rule for such a case follows that rule instead. An object, entry, or message that another rule tells the receiver to ignore or to treat as absent is left unvalidated.
 
 Message format example:
 
@@ -1364,7 +1364,7 @@ The `player@v1_support` object in [`client/hello`](#client--server-clienthello) 
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST ignore entries whose `codec` they do not recognize, also when that leaves none
     - `channels`: integer - supported number of channels, range 1-8 (e.g., 1 = mono, 2 = stereo); 1 or 2 for `'opus'`
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100)
-    - `bit_depth`: integer - bit depth for this format (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, ignored for `'opus'`
+    - `bit_depth`: integer - bit depth for this format (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, any integer for `'opus'`, where its value is ignored
   - `buffer_capacity`: integer - maximum total size in bytes of outstanding audio chunks, as defined in [Player buffer accounting](#player-buffer-accounting)
 
 A format is one of the `supported_formats` entries when an entry has the same `codec`, `channels` and `sample_rate`, and for `'pcm'` and `'flac'` the same `bit_depth`.
@@ -1404,7 +1404,7 @@ The `player` object in [`client/state`](#client--server-clientstate) has this st
     - `codec`: 'opus' | 'flac' | 'pcm' - codec identifier. Servers MUST treat a `format` whose `codec` they do not recognize as absent
     - `channels`: integer - number of channels (e.g., 1 = mono, 2 = stereo)
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100, 48000)
-    - `bit_depth`: integer - bit depth (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, ignored for `'opus'`
+    - `bit_depth`: integer - bit depth (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, any integer for `'opus'`, where its value is ignored
   - `multichannel_group?`: object - the [multichannel group](#multichannel-groups) this player is a member of, absent when it is a member of none
     - `id`: string - identifier of the multichannel group: 32 bytes, base64url-encoded without padding (43 characters). Whoever forms the multichannel group, a server or the device itself, MUST draw them from a [CSPRNG](#definitions). A value that is not 43 base64url characters is a protocol error: the receiver MUST close the connection
     - `name?`: string - friendly name of the multichannel group, [plain text](#definitions), absent when the multichannel group has no name. MUST be at most 64 bytes in UTF-8
@@ -1446,7 +1446,7 @@ The `player` object in [`stream/start`](#server--client-streamstart) has this st
   - `codec`: 'opus' | 'flac' | 'pcm' - codec to be used
   - `sample_rate`: integer - sample rate to be used
   - `channels`: integer - channels to be used
-  - `bit_depth`: integer - bit depth to be used; ignored for `'opus'`
+  - `bit_depth`: integer - bit depth to be used; any integer for `'opus'`, where its value is ignored
   - `codec_header?`: string - codec header encoded as standard Base64, if necessary (e.g., FLAC)
 
 The format MUST be one the client listed in its [`supported_formats`](#client--server-clienthello-playerv1-support-object). A `stream/start` whose format is not one of the `supported_formats` entries is a protocol error: the client MUST close the connection.
@@ -1668,7 +1668,7 @@ The `source` object in [`client-stream/start`](#client--server-client-streamstar
   - `codec`: 'opus' | 'flac' | 'pcm' - codec to be used
   - `channels`: integer - number of channels, range 1-8; 1 or 2 for `'opus'`
   - `sample_rate`: integer - sample rate to be used
-  - `bit_depth`: integer - ignored for `'opus'`
+  - `bit_depth`: integer - any integer for `'opus'`, where its value is ignored
   - `codec_header?`: string - codec header encoded as standard Base64, if necessary (e.g., FLAC)
 
 A `client-stream/start` with a `source` object received while an input stream is already open replaces the stream format in place.
