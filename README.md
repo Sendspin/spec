@@ -1374,7 +1374,7 @@ The `player@v1_support` object in [`client/hello`](#client--server-clienthello) 
     - `channels`: integer - supported number of channels, range 1-8 (e.g., 1 = mono, 2 = stereo); 1 or 2 for `'opus'`
     - `sample_rate`: integer - sample rate in Hz (e.g., 44100)
     - `bit_depth`: integer - bit depth for this format (e.g., 16, 24); meaningful for `'pcm'` and `'flac'` only, any integer for `'opus'`, where its value is ignored
-  - `buffer_capacity`: integer - maximum total size in bytes of outstanding audio chunks, as defined in [Player buffer accounting](#player-buffer-accounting)
+  - `buffer_capacity`: integer - maximum total size in bytes of outstanding audio chunks, as defined in [Player buffer accounting](#player-buffer-accounting), greater than 0
 
 A format is one of the `supported_formats` entries when an entry has the same `codec`, `channels` and `sample_rate`, and for `'pcm'` and `'flac'` the same `bit_depth`.
 
@@ -1806,7 +1806,7 @@ The `controller` object in [`server/state`](#server--client-serverstate) has thi
   - `muted`: boolean - mute state of the whole group
   - `repeat`: 'off' | 'one' | 'all' - repeat mode: `'off'` = no repeat, `'one'` = repeat current track, `'all'` = repeat all tracks (in the queue, playlist, etc.)
   - `shuffle`: boolean - shuffle mode enabled/disabled
-  - `seek_max_ms?`: integer - maximum absolute position in milliseconds a `'seek'` may target (e.g., the end of the current track), required if `'seek'` is in `supported_commands`. The server MUST omit `'seek'` when the seekable range is unknown (e.g., live streams); `'seek_relative'` MAY still be offered
+  - `seek_max_ms?`: integer - maximum absolute position in milliseconds a `'seek'` may target (e.g., the end of the current track), non-negative, required if `'seek'` is in `supported_commands`. The server MUST omit `'seek'` when the seekable range is unknown (e.g., live streams); `'seek_relative'` MAY still be offered
 
 **Reading group volume:** Reported group volume is the average of the volumes of players in the group that support the `'volume'` command, rounded to the nearest integer, with halves rounded up. Players without volume support are excluded from the calculation. If no player in the group supports `'volume'`, group volume is reported as 100 and `'volume'` is dropped from the controller `supported_commands`. A player MAY change its [`supported_commands`](#client--server-clientstate-player-object) mid-session, so the server recomputes both the group volume and the controller `supported_commands` whenever a player's volume support changes.
 
@@ -1825,12 +1825,12 @@ The `metadata` object in [`server/state`](#server--client-serverstate) has this 
   - `artist?`: string - primary artist(s). MUST be at most 255 bytes in UTF-8
   - `album_artist?`: string - album artist(s). MUST be at most 255 bytes in UTF-8
   - `album?`: string - name of the album or release that this track belongs to. MUST be at most 255 bytes in UTF-8
-  - `year?`: integer - release year (e.g., 2024)
+  - `year?`: integer - release year (e.g., 2024), non-negative
   - `track?`: integer - track number on the album, at least 1, absent when unknown or not applicable
   - `progress?`: object - playback progress information. Omitting it clears the client's position, so include it in every `metadata` state that has a position to report. The server MUST send a new `metadata` state whenever playback state changes (play, pause, resume, seek, playback speed change), unless the [`server/state`](#server--client-serverstate) exception for scheduled updates applies
-    - `track_progress`: integer - playback position in milliseconds since start of track, measured at `timestamp`
-    - `track_duration`: integer - total track length in milliseconds, 0 for unlimited/unknown duration (e.g., live radio streams)
-    - `playback_speed`: integer - playback speed multiplier * 1000 (e.g., 1000 = normal speed, 1500 = 1.5x speed, 500 = 0.5x speed, 0 = paused)
+    - `track_progress`: integer - playback position in milliseconds since start of track, non-negative, measured at `timestamp`
+    - `track_duration`: integer - total track length in milliseconds, non-negative, 0 for unlimited/unknown duration (e.g., live radio streams)
+    - `playback_speed`: integer - playback speed multiplier * 1000 (e.g., 1000 = normal speed, 1500 = 1.5x speed, 500 = 0.5x speed, 0 = paused), non-negative
 
 `title`, `artist`, `album_artist`, and `album` are [plain text](#definitions).
 
@@ -1972,7 +1972,7 @@ Timestamps MAY decrease only after [`stream/clear`](#server--client-streamclear-
 The `visualizer@v1_support` object in [`client/hello`](#client--server-clienthello) has this structure:
 
 - `visualizer@v1_support`: object
-  - `buffer_capacity`: integer - max total size in bytes of buffered visualizer binary messages, counting only each reassembled message's type byte, timestamp, and data
+  - `buffer_capacity`: integer - max total size in bytes of buffered visualizer binary messages, greater than 0, counting only each reassembled message's type byte, timestamp, and data
 
 The server MUST NOT send a message if its size plus the total size of previously sent visualizer messages with future timestamps on the server's clock would exceed `buffer_capacity`. Sending a visualizer `stream/clear` without `from_timestamp` or a `stream/end` resets this count. A `stream/clear` with `from_timestamp` removes only the messages it discards. An in-place `stream/start` does not.
 
@@ -2001,7 +2001,7 @@ The `visualizer` object in [`stream/start`](#server--client-streamstart) has thi
 
 - `visualizer`: object
   - `types`: string[] - visualization data types the server will stream. MUST be a subset of the types the client requested in its current [`client/state`](#client--server-clientstate-visualizer-object)
-  - `rate_max`: integer - periodic frames per second per type the server will emit. MUST NOT exceed the client's requested `rate_max`
+  - `rate_max`: integer - periodic frames per second per type the server will emit, greater than 0. MUST NOT exceed the client's requested `rate_max`
   - `tracks_downbeats?`: boolean - required if `types` includes `'beat'`, absent otherwise. True if the server's beat tracker also identifies bar starts (downbeats). When false, the downbeat flag on `'beat'` messages is always 0
   - `spectrum?`: object - spectrum configuration, required if `types` includes `'spectrum'`, absent otherwise. MUST match the client's current requested configuration
     - `n_disp_bins`: integer - number of display bins
