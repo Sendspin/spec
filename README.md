@@ -206,7 +206,7 @@ The client applies an activation that conflicts with no connection or wins again
 
 A provisional connection that has not sent an admissible `server/activate` within 30 seconds is dropped. Clients MAY cap how many provisional connections they hold at once, rejecting further incoming connections as if they were lower priority.
 
-A displaced connection receives [`client/goodbye`](#client--server-clientgoodbye) reason `'another_server'` (or [`pair/abort`](#client--server-pairabort) reason `'concurrent_attempt'` if its only activity is `'pairing'` and the [re-handshake](#re-handshake) rules allow sending it). A rejected connection, provisional or admitted, receives [`client/goodbye`](#client--server-clientgoodbye) reason `'concurrent_attempt'` (or [`pair/abort`](#client--server-pairabort) reason `'concurrent_attempt'` if the rejected activation declares `'pairing'`). The client then closes the connection.
+A displaced connection receives [`client/goodbye`](#client--server-clientgoodbye) reason `'another_server'`. A rejected connection, provisional or admitted, receives [`client/goodbye`](#client--server-clientgoodbye) reason `'concurrent_attempt'` (or [`pair/abort`](#client--server-pairabort) reason `'concurrent_attempt'` if the rejected activation declares `'pairing'`). The client then closes the connection.
 
 A server that already holds a connection to a client MUST NOT open another connection to it for pairing. It pairs on the existing connection instead.
 
@@ -915,7 +915,7 @@ Sent by the client before gracefully closing the connection. This allows the cli
 Upon receiving this message, the server SHOULD initiate the disconnect.
 
 - `reason`: 'another_server' | 'shutdown' | 'restart' | 'user_request' | 'unauthorized' | 'pairing_required' | 'concurrent_attempt' | 'unpaired'
-  - `'another_server'` - the client is switching to a different server. A client that leaves one server for another MUST send this reason to the server it is leaving unless the [multiple-server admission rules](#multiple-servers-server-initiated) require `pair/abort` instead. The server SHOULD NOT auto-reconnect but SHOULD show the client as available for future playback
+  - `'another_server'` - the client is switching to a different server. A client that leaves one server for another MUST send this reason to the server it is leaving. The server SHOULD NOT auto-reconnect but SHOULD show the client as available for future playback
   - `'shutdown'` - the client is shutting down. When the device is powering off or otherwise going offline and no more specific reason applies, clients SHOULD send this reason. The server SHOULD auto-reconnect
   - `'restart'` - the client is restarting and will reconnect. The server SHOULD auto-reconnect
   - `'user_request'` - operator explicitly requested to disconnect from this server. The server SHOULD NOT auto-reconnect
@@ -1352,7 +1352,7 @@ Aborts a pairing attempt, started or not. With reason `'concurrent_attempt'` the
 - `pairing_index?`: integer - see [Pairing index](#messages), required if the client is the sender, absent otherwise
 - `reason`: string - one of:
   - `'attempt_timeout'` (client) - the pairing attempt did not complete within the [attempt timeout](#entering-and-leaving-pairing)
-  - `'concurrent_attempt'` (client) - another pairing attempt is already in progress with this client, or the client rejected or displaced this pairing (see [Multiple servers](#multiple-servers-server-initiated))
+  - `'concurrent_attempt'` (client) - another pairing attempt is already in progress with this client, or the client rejected this pairing (see [Multiple servers](#multiple-servers-server-initiated))
   - `'method_not_supported'` (client) - the server's activity set and `pairing.method` are not a permitted combination for the matched PSK, or `pairing.method` names a method the client does not currently offer, or `pairing.format` names an emission format the client does not currently offer
   - `'pairing_code_mismatch'` (client or server) - PAKE key-confirmation failed
   - `'user_cancelled'` (client or server) - operator aborted the pairing through a local UI
