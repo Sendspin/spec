@@ -597,7 +597,7 @@ For an unrecognized `reason`, the server SHOULD NOT auto-reconnect.
 
 An auto-reconnect is any new connection made without an operator action, including one prompted by an mDNS response for the client, whether it reports a new service or updates a known one.
 
-When another connection from the same server [displaces](connection.md#multiple-servers-server-initiated) a connection, how the displaced one ends has no effect on auto-reconnects.
+Once the client has [admitted](connection.md#multiple-servers-server-initiated) a newer connection from the same server, how an older one ends has no effect on auto-reconnects.
 
 While the client's mDNS service is removed, servers SHOULD stop retrying an auto-reconnect and wait for an mDNS response to report the client again.
 
