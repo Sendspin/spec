@@ -1055,18 +1055,19 @@ Two standing client obligations follow from this flow:
 **Pairing token:** A server needs both the [pairing PSK](#definitions) and the client's `client_id` to select and verify the client's Noise identity. The two are distributed together in a version-0 [pairing token](#pairing-token):
 
 ```
-payload = client_id (32 bytes) || pairing_psk (32 bytes)
+payload = client_id (32 bytes) || pairing_psk (32 bytes) || id_version (1 byte)
 ```
 
 - `client_id` - the raw 32 bytes whose base64url form is the [`client_id`](#identities).
 - `pairing_psk` - the raw 32-byte [pairing PSK](#definitions).
+- `id_version` - the version of the [derivation](#identities) of `client_id`, the number in its `"sendspin-id-v1"` label. MUST be `1`
 
-The operator enters the token into the server to begin the flow. The pairing PSK MUST be exposed as the token, not the bare PSK. Before pairing, the server MUST confirm the decoded `client_id` matches the one derived from the connection's [`client/init`](#client--server-clientinit).
+The operator enters the token into the server to begin the flow. The pairing PSK MUST be exposed as the token, not the bare PSK. The server MUST reject a token with an `id_version` other than `1`. Before pairing, it MUST confirm the decoded `client_id` matches the one derived from the connection's [`client/init`](#client--server-clientinit).
 
-The reference vector for `client_id = 0x00 0x01 … 0x1f` and `pairing_psk = 0xe0 0xe1 … 0xff`:
+The reference vector for `client_id = 0x00 0x01 … 0x1f`, `pairing_psk = 0xe0 0xe1 … 0xff` and `id_version = 0x01`:
 
 ```
-SP:0AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYP6BYPC4PSOLZXH5DU6V97M5XXO74HR6LZ7J5PW674PT6X37T6757Y
+SP:0AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYP6BYPC4PSOLZXH5DU6V97M5XXO74HR6LZ7J5PW674PT6X37T6757YB
 ```
 
 ### <a id="dynamic-pairing-code-flow"></a><a id="section-11.6"></a>11.6. Dynamic pairing code flow
