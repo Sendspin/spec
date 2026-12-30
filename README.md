@@ -582,10 +582,10 @@ First message sent by the client after the WebSocket connection is established. 
 
 - `keys`: object - client's static public keys. The server derives the `client_id` from them, see [Identities](#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue). The server MUST ignore an unrecognized member
   - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
-- `versions`: integer[] - versions of the core message format that the client implements (independent of role versions), at least one. MUST be `[1]`
+- `versions`: integer[] - versions of the core message format that the client implements (independent of role versions), at least one. Clients MUST send `[1]`. Servers MUST ignore entries they do not implement
 - `cipher`: 'ChaChaPoly' | 'AESGCM' - Noise cipher the client picked for this connection. See [Ciphers](#ciphers)
 
-The server selects the highest entry of `versions` that it implements and returns it as `version` in [`server/init`](#server--client-serverinit). It MUST ignore the entries it does not implement, and when it implements none it answers with [`server/error`](#server--client-servererror) reason `'unsupported_version'` (see [Failure handling](#failure-handling)). The selected version is the core version of the connection. A client MUST close the connection on a `server/init` whose `version` is not an entry of the `versions` it sent.
+The server selects the highest entry of `versions` that it implements and returns it as `version` in [`server/init`](#server--client-serverinit). When it implements none, it answers with [`server/error`](#server--client-servererror) reason `'unsupported_version'` (see [Failure handling](#failure-handling)). The selected version is the core version of the connection. A client MUST close the connection on a `server/init` whose `version` is not an entry of the `versions` it sent.
 
 ### <a id="server--client-serverinit"></a><a id="section-10.2"></a>10.2. Server → Client: `server/init`
 
