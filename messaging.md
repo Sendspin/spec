@@ -96,7 +96,7 @@ Future roles will be allocated aligned blocks of 4 or 8 types from the reserved 
 
 ### Fragmentation
 
-A single Noise transport message is limited to 65535 bytes by the Noise specification. Both defined cipher suites use a 16-byte AEAD authentication tag, and the message type byte occupies the first byte of the AEAD plaintext, so the application payload per Noise transport message is at most 65535 − 16 − 1 = 65518 bytes. Larger messages MUST be split across multiple WebSocket binary messages using the fragment message type.
+A single Noise transport message is limited to 65535 bytes by the Noise specification. Both defined ciphers use a 16-byte AEAD authentication tag, and the message type byte occupies the first byte of the AEAD plaintext, so the application payload per Noise transport message is at most 65535 − 16 − 1 = 65518 bytes. Larger messages MUST be split across multiple WebSocket binary messages using the fragment message type.
 
 **Wire format (inside the AEAD-protected plaintext of each fragment message):**
 
@@ -224,9 +224,10 @@ WebSocket preserves message order within each direction, but messages in opposit
 
 First message sent by the client after the WebSocket connection is established. Contains information necessary for conducting the Noise handshake.
 
-- `client_id`: string - client's static public key (43-character base64url-encoded Curve25519, no padding). See [Identities](connection.md#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue)
+- `keys`: object - client's static public keys. The server derives the `client_id` from them, see [Identities](connection.md#identities). Persistent across reconnections so servers can associate clients with previous connections (e.g., remembering group membership, settings, playback queue). The server MUST ignore an unrecognized member
+  - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
 - `version`: integer - version of the core message format that the client implements (independent of role versions). MUST be `1`
-- `suite`: '25519_ChaChaPoly_SHA256' | '25519_AESGCM_SHA256' - Noise cipher suite the client picked for this connection. See [Cipher suites](connection.md#cipher-suites)
+- `cipher`: 'ChaChaPoly' | 'AESGCM' - Noise cipher the client picked for this connection. See [Ciphers](connection.md#ciphers)
 
 `version` (here and in [`server/init`](#server--client-serverinit)) is an exact-match field naming the single core message format the sender speaks, not a minimum-supported version. Under this specification both sides send `1` and abort the handshake on any other value (see [Failure handling](connection.md#failure-handling)). A future revision that requires a new core version under [Protocol evolution](README.md#protocol-evolution) will use a new value and define how it is negotiated.
 
@@ -236,7 +237,8 @@ Response to the [`client/init`](#client--server-clientinit) message with corresp
 
 The server sends `server/init` immediately followed by the first [`noise/handshake`](#client--server-noisehandshake) message (Noise message 1) without waiting for any client message in between.
 
-- `server_id`: string - server's static public key (43-character base64url-encoded Curve25519, no padding). See [Identities](connection.md#identities)
+- `keys`: object - server's static public keys. The client derives the `server_id` from them, see [Identities](connection.md#identities). The client MUST ignore an unrecognized member
+  - `x448`: string - X448 public key, 56 bytes base64url-encoded without padding (75 characters)
 - `version`: integer - version of the core message format that the server implements (independent of role versions). MUST be `1`
 
 ### Client ↔ Server: `noise/handshake`
@@ -248,7 +250,7 @@ Carries one Noise handshake message. Sent twice during the handshake: once by th
 The encrypted payload carried inside each Noise handshake message is a UTF-8 JSON object:
 
 - **Noise message 1 payload** (server → client): 
-  - `psk_id`: string - 43-character base64url-encoded SHA-256 hash derived from the PSK. Used by the client to select the PSK before processing message 2; the message-1 payload is decryptable without the PSK (see [Pre-shared key](connection.md#pre-shared-key))
+  - `psk_id`: string - 43-character base64url-encoded hash derived from the PSK. Used by the client to select the PSK before processing message 2; the message-1 payload is decryptable without the PSK (see [Pre-shared key](connection.md#pre-shared-key))
   - `psk_category`: 'lt' | 'pr' | 'sn' - the category the server is using the referenced PSK as: long-term, pairing, or Sentinel. A `psk_id` the client holds only under a different category is a lookup miss (see [Pre-shared key](connection.md#pre-shared-key)). The codes share one length, so the encrypted payload's length is independent of the category
 - **Noise message 2 payload** (client → server): the empty object as the literal two bytes `{}` (not a zero-length Noise payload)
 
@@ -264,7 +266,7 @@ Sent by the server in place of [`server/init`](#server--client-serverinit) when 
 
 - `reason`: string - one of:
   - `'unsupported_version'` - the client's `version` is not one the server implements
-  - `'unsupported_suite'` - the client's `suite` is not one the server implements
+  - `'unsupported_cipher'` - the client's `cipher` is not one the server implements
   - `'malformed'` - `client/init` is not valid JSON of the defined shape
 
 The client MUST close the connection on receiving `server/error`. An unrecognized `reason` is [plain text](README.md#definitions) from an unauthenticated peer: a client that shows or logs it labels it as text the server sent.
