@@ -1260,14 +1260,14 @@ A condition during pairing that no conformant peer produces - a malformed or mis
 - `pairing_psk`: object
   - `locations?`: ('device' | 'leaflet' | 'operator')[]
 - `static_pairing_code?`: object
-  - `locations?`: ('device' | 'leaflet' | 'operator')[]
+  - `locations`: ('device' | 'leaflet' | 'operator')[]
 - `dynamic_pairing_code?`: object
   - `out_channels`: ('display' | 'speaker')[] - the channels through which the per-session pairing code is conveyed to the operator
   - `formats`: ('digits' | 'qr_code')[] - the [emission formats](#dynamic-pairing-code-flow) the client offers. Non-empty; `'qr_code'` requires a display able to render a QR code
 
-`locations` is an informational hint listing where the operator can find the method's configured secret: printed on the device, on a leaflet in the box, or set by the operator. A printed pairing PSK MUST be rendered as a QR code of its [pairing token](#pairing-token).
+`locations` lists where the operator can find the method's configured secret: printed on the device, on a leaflet in the box, or set by the operator. An empty `locations` means the operator can find the secret somewhere not listed here. On `pairing_psk`, an absent `locations` means the [pairing token](#pairing-token) is not exposed to the operator and reaches a server without the operator's involvement: the server SHOULD NOT ask the operator for it. A printed pairing PSK MUST be rendered as a QR code of its pairing token.
 
-A server MUST ignore a key it does not recognize - leaving its value unvalidated - and select only among the rest. It MUST likewise ignore unrecognized `formats`, `out_channels`, and `locations` values, treating a `dynamic_pairing_code` left with no recognized format or no recognized channel as an unrecognized key. Identifiers not defined here are reserved for future revisions of this specification. As with [unimplemented roles](#detecting-outdated-servers), servers SHOULD track ignored identifiers: they indicate the client speaks a newer revision than the server.
+A server MUST ignore a key it does not recognize - leaving its value unvalidated - and select only among the rest. It MUST likewise ignore unrecognized `formats`, `out_channels`, and `locations` values, treating a `dynamic_pairing_code` left with no recognized format or no recognized channel as an unrecognized key, and a `locations` left with no recognized value as empty, not absent. Identifiers not defined here are reserved for future revisions of this specification. As with [unimplemented roles](#detecting-outdated-servers), servers SHOULD track ignored identifiers: they indicate the client speaks a newer revision than the server.
 
 ### <a id="messages"></a><a id="section-11.15"></a>11.15. Messages
 
