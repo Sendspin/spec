@@ -16,7 +16,7 @@ The client reveals the new long-term PSK only after `server_kc` verifies, and on
 
 Static pairing methods (pairing PSK, static pairing code) do not use the device's out-channel. Dynamic pairing (dynamic pairing code) takes over the out-channel - typically the audio output or display - to emit the per-session pairing code.
 
-Clients with a usable out-channel (display, speaker, etc.) SHOULD offer `dynamic_pairing_code` rather than `static_pairing_code`, which is intended for devices without one. Clients whose display can render a QR code should also offer the `'qr_code'` [emission format](#dynamic-pairing-code-flow).
+Clients with a usable out-channel (display, speaker, etc.) SHOULD offer `dynamic_pairing_code` rather than `static_pairing_code`, which is intended for devices without one. Clients with an out-channel able to render a QR code should also offer the `'qr_code'` [emission format](#dynamic-pairing-code-flow).
 
 ### Pairing records
 
@@ -160,7 +160,7 @@ The hash input is the UTF-8 bytes of the literal label `"sendspin-pairing-code-d
 
 **Digits emission:** A client that displays the pairing code follows [Pairing code presentation](#pairing-code-presentation). A client that speaks it does so from audio it bundles itself - recordings or a synthesizer - and the server supplies none. A speaking client SHOULD use the best-matching language it supports, treating the server's [`languages`](messaging.md#server--client-serverhello) as the language priority list under [RFC 4647](https://www.rfc-editor.org/rfc/rfc4647#section-3.4) Lookup matching, and falling back to its own default when nothing matches. Spoken emission reads single digits in the [presentation groups](#pairing-code-presentation) and SHOULD leave a short gap between digits and a longer one between groups.
 
-**QR-code emission:** In the `'qr_code'` format the client presents the pairing code as a version-1 [pairing token](#pairing-token) with the 24-byte code as its payload (39 body characters), rendered as a QR code on its display. The server applies the token [decoding](#pairing-token) rules to operator input; the first 24 payload bytes are the entered pairing code.
+**QR-code emission:** In the `'qr_code'` format the client presents the pairing code as a version-1 [pairing token](#pairing-token) with the 24-byte code as its payload (39 body characters), rendered as a QR code. The server applies the token [decoding](#pairing-token) rules to operator input; the first 24 payload bytes are the entered pairing code.
 
 The reference vector for `code = 0xe0 0xe1 … 0xf7`:
 
@@ -169,6 +169,8 @@ SP:14DQ6FY7E4XTOP9HJ5LV6Z3PO57YPD4XT6T97N5Y
 ```
 
 **Forged emission:** The code authenticates the client only if the operator obtains it from the client's own pairing logic. Any server the client admits - [unpaired](#unpaired-access) or paired - can drive the same display or speaker through a role, so an attacker between the two can run the pairing itself and have the client show or speak the attacker's code as artwork or audio; the operator enters it, and the server pairs with the attacker. The client MUST therefore emit the code only during an attempt that a [pairing window](#pairing-window) gates, which holds its out-channels. The server cannot tell whether the client it talks to is the device the operator looks at, so for every dynamic attempt it MUST instruct the operator to trigger pairing on the device before reading the code, and that a code the device shows without that is not to be trusted.
+
+**Application link:** A pairing code conveyed through `'app'` crosses a link between the client and the application that this specification does not secure; protecting it is up to the manufacturer. Pairing is then only as strong as that link: whoever can alter the code has the operator enter a code of their choosing, so the server pairs with them, and whoever can read it holds the code as the operator does.
 
 **Client verification:** On receipt of [`server/pair-confirm`](#server--client-serverpair-confirm), the client verifies the CPace MCF tag `server_kc`. On failure the client answers with [`client/pair-retry`](#client--server-clientpair-retry) or [`pair/abort`](#client--server-pairabort); see [Rounds](#rounds). The binding values, and so the pairing code, are unchanged across rounds: a client that displays it keeps showing it, and a client that speaks it speaks it again in each round.
 
@@ -339,8 +341,8 @@ A condition during pairing that no conformant peer produces - a malformed or mis
 - `static_pairing_code?`: object
   - `locations`: ('device' | 'leaflet' | 'operator')[]
 - `dynamic_pairing_code?`: object
-  - `out_channels`: ('display' | 'speaker')[] - the channels through which the per-session pairing code is conveyed to the operator. Empty if it is conveyed only through channels not listed here
-  - `formats`: ('digits' | 'qr_code')[] - the [emission formats](#dynamic-pairing-code-flow) the client offers. Non-empty; `'qr_code'` requires a display able to render a QR code
+  - `out_channels`: ('display' | 'speaker' | 'app')[] - the channels through which the per-session pairing code is conveyed to the operator: the client's display, its speaker, or an external application the client's manufacturer provides. Empty if it is conveyed only through channels not listed here
+  - `formats`: ('digits' | 'qr_code')[] - the [emission formats](#dynamic-pairing-code-flow) the client offers. Non-empty; `'qr_code'` requires an out-channel able to render a QR code
 
 `locations` lists where the operator can find the method's configured secret: printed on the device, on a leaflet in the box, or set by the operator. An empty `locations` means the operator can find the secret somewhere not listed here. On `pairing_psk`, an absent `locations` means the [pairing token](#pairing-token) is not exposed to the operator and reaches a server without the operator's involvement: the server SHOULD NOT ask the operator for it. A printed pairing PSK MUST be rendered as a QR code of its pairing token.
 
